@@ -1,0 +1,27 @@
+name: Build Docker Image for ZSpace Z4Pro
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Fix CRLF line endings
+        run: |
+          sed -i 's/\r$//' docker-entrypoint.sh waa-signer/build.sh
+
+      - name: Build and export tar
+        run: |
+          docker build -t aistudio-api-oneclick:latest .
+          docker save -o aistudio-api-oneclick.tar aistudio-api-oneclick:latest
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aistudio-api-oneclick-z4pro
+          path: aistudio-api-oneclick.tar
+          retention-days: 7
