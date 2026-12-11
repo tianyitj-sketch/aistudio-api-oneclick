@@ -54,6 +54,9 @@ def begin(
 ) -> str:
     """登记一条进行中的调用，返回记录 id。"""
     global _active_count
+    from aistudio_api.infrastructure.utils.key_usage import get_current_api_key
+
+    api_key_id, api_key_name = get_current_api_key()
     entry_id = f"req_{secrets.token_hex(6)}"
     now = time.time()
     entry: dict[str, Any] = {
@@ -68,6 +71,8 @@ def begin(
         "account_id": account_id,
         "account_email": account_email,
         "auth_user": auth_user,
+        "api_key_id": api_key_id,
+        "api_key_name": api_key_name,
         "status": "active",
         "http_status": None,
         "prompt_tokens": 0,
@@ -124,6 +129,7 @@ def finish(
         return
     if _current_entry_id.get() == entry_id:
         _current_entry_id.set(None)
+    usage_payload: tuple[str | None, str | None, bool, str | None, int, int, int] | None = None
     with _lock:
         entry = _by_id.get(entry_id)
         if entry is None or entry["status"] != "active":
@@ -155,6 +161,28 @@ def finish(
         if auth_user:
             entry["auth_user"] = auth_user
         _active_count = max(0, _active_count - 1)
+        usage_payload = (
+            entry.get("api_key_id"),
+            entry.get("api_key_name"),
+            status == "ok",
+            entry.get("model"),
+            int(entry.get("prompt_tokens") or 0),
+            int(entry.get("completion_tokens") or 0),
+            int(entry.get("total_tokens") or 0),
+        )
+
+    if usage_payload is not None:
+        from aistudio_api.infrastructure.utils import key_usage
+
+        key_usage.record_finish(
+            usage_payload[0],
+            usage_payload[1],
+            ok=usage_payload[2],
+            model=usage_payload[3],
+            prompt_tokens=usage_payload[4],
+            completion_tokens=usage_payload[5],
+            total_tokens=usage_payload[6],
+        )
 
 
 def _sweep_stale() -> None:
@@ -188,7 +216,10 @@ def snapshot(limit: int = 100) -> dict[str, Any]:
         return {
             "active": active,
             "capacity": _CAPACITY,
-            "items": [dict(e) for e in items],
+            "items": [
+                {k: v for k, v in e.items() if k != "api_key_id"}
+                for e in items
+            ],
             "totals": {
                 "ok": ok,
                 "error": failed,

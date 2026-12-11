@@ -26,11 +26,11 @@ withDefaults(defineProps<Props>(), {
     :class="[
       size === 'sm' ? 'px-3 py-1.5 text-xs gap-1.5' : size === 'lg' ? 'px-5 py-2.5 text-base gap-2.5' : 'px-4 py-2 text-sm gap-2',
       {
-        'bg-brand-500 hover:bg-brand-600 text-white shadow-xs focus:ring-2 focus:ring-brand-400/40': variant === 'primary',
-        'bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 shadow-xs focus:ring-2 focus:ring-gray-200': variant === 'secondary',
+        'bg-gradient-to-r from-brand-500 to-brand-600 hover:from-brand-600 hover:to-brand-700 text-white shadow-sm shadow-brand-500/25 hover:shadow-brand-500/35 focus:ring-2 focus:ring-brand-400/40': variant === 'primary',
+        'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 shadow-2xs focus:ring-2 focus:ring-slate-200': variant === 'secondary',
         'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 focus:ring-2 focus:ring-rose-200': variant === 'danger',
-        'hover:bg-gray-100 text-gray-600 focus:ring-2 focus:ring-gray-200': variant === 'ghost',
-        'border border-gray-300 text-gray-700 hover:bg-gray-50': variant === 'outline',
+        'hover:bg-slate-100 text-slate-600 focus:ring-2 focus:ring-slate-200': variant === 'ghost',
+        'border border-slate-300/90 text-slate-700 hover:bg-slate-50 hover:border-brand-300/80': variant === 'outline',
       },
     ]"
   >

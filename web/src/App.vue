@@ -11,7 +11,11 @@ const isLoginPage = computed(() => route.meta.public === true)
   <div class="min-h-screen text-slate-900 dark:text-slate-100 transition-colors duration-200">
     <router-view v-if="isLoginPage" />
     <AppLayout v-else>
-      <router-view />
+      <router-view v-slot="{ Component }">
+        <transition name="page-fade" mode="out-in">
+          <component :is="Component" :key="route.path" />
+        </transition>
+      </router-view>
     </AppLayout>
   </div>
 </template>

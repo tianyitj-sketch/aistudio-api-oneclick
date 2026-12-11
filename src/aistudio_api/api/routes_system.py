@@ -437,10 +437,35 @@ async def update_logging_config(req: LoggingConfigRequest) -> dict[str, object]:
 # ========== API Key 备注与密钥管理 ==========
 
 
+class ApiKeyUsageCountersModel(BaseModel):
+    requests: int = 0
+    success: int = 0
+    errors: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+
+
+class ApiKeyModelUsageItem(BaseModel):
+    model: str
+    requests: int = 0
+    total_tokens: int = 0
+
+
+class ApiKeyUsageSummaryModel(BaseModel):
+    today_date: str = ""
+    today: ApiKeyUsageCountersModel = ApiKeyUsageCountersModel()
+    total: ApiKeyUsageCountersModel = ApiKeyUsageCountersModel()
+    last_used_at: float | None = None
+    last_used_text: str | None = None
+    top_models: list[ApiKeyModelUsageItem] = []
+
+
 class ApiKeyItemModel(BaseModel):
     name: str = "API Key"
     key: str = ""
     created_at: str | None = None
+    usage: ApiKeyUsageSummaryModel | None = None
 
 
 class CreateApiKeyRequest(BaseModel):
@@ -452,22 +477,43 @@ class UpdateApiKeyRequest(BaseModel):
     name: str
 
 
+class ResetKeyUsageRequest(BaseModel):
+    key: str | None = None
+
+
 @protected_router.get("/api-keys", response_model=list[ApiKeyItemModel])
 async def list_api_keys() -> list[ApiKeyItemModel]:
-    """获取 config.yaml 中配置的 API Keys 列表。"""
+    """获取 config.yaml 中配置的 API Keys 列表（附带每个 Key 的今日与累计用量统计）。"""
     from aistudio_api.infrastructure.gateway.model_defaults import (
         get_configured_api_key_items,
     )
+    from aistudio_api.infrastructure.utils import key_usage
 
     items = get_configured_api_key_items()
-    return [
-        ApiKeyItemModel(
-            name=item.get("name") or "API Key",
-            key=item.get("key") or "",
-            created_at=item.get("created_at") or None,
+    result: list[ApiKeyItemModel] = []
+    for item in items:
+        key_val = item.get("key") or ""
+        name_val = item.get("name") or "API Key"
+        raw_usage = key_usage.get_usage_for_key(key_val, resolved_name=name_val)
+        result.append(
+            ApiKeyItemModel(
+                name=name_val,
+                key=key_val,
+                created_at=item.get("created_at") or None,
+                usage=ApiKeyUsageSummaryModel(
+                    today_date=raw_usage.get("today_date") or "",
+                    today=ApiKeyUsageCountersModel(**(raw_usage.get("today") or {})),
+                    total=ApiKeyUsageCountersModel(**(raw_usage.get("total") or {})),
+                    last_used_at=raw_usage.get("last_used_at"),
+                    last_used_text=raw_usage.get("last_used_text"),
+                    top_models=[
+                        ApiKeyModelUsageItem(**m)
+                        for m in (raw_usage.get("top_models") or [])
+                    ],
+                ),
+            )
         )
-        for item in items
-    ]
+    return result
 
 
 @protected_router.post("/api-keys", response_model=ApiKeyItemModel)
@@ -606,9 +652,34 @@ async def update_api_key_name(
         yaml.dump(parsed, allow_unicode=True, sort_keys=False), encoding="utf-8"
     )
     invalidate_config_cache()
+    from aistudio_api.infrastructure.utils import key_usage
+
+    key_usage.rename_key_label(key_value, new_name)
     logger.info("更新 API Key 备注: 前缀=%s, 备注=%s", key_value[:8] + "...", new_name)
 
     return updated_item
+
+
+@protected_router.get("/pool/key-usage")
+async def get_pool_key_usage() -> dict[str, object]:
+    """获取所有 API Key（含管理密码/免密访问/已删密钥历史）的今日与累计用量统计。"""
+    from aistudio_api.infrastructure.gateway.model_defaults import (
+        get_configured_api_key_items,
+    )
+    from aistudio_api.infrastructure.utils import key_usage
+
+    return key_usage.snapshot(get_configured_api_key_items())
+
+
+@protected_router.post("/pool/key-usage/reset")
+async def reset_pool_key_usage(
+    req: ResetKeyUsageRequest = Body(default_factory=ResetKeyUsageRequest),
+) -> dict[str, object]:
+    """清空指定 API Key 或全部 API Key 的用量统计。"""
+    from aistudio_api.infrastructure.utils import key_usage
+
+    cleared = key_usage.reset_usage(req.key.strip() if req.key else None)
+    return {"ok": True, "cleared": cleared}
 
 
 # ========== 号池（账号池）与额度刷新管理 API ==========
@@ -2044,6 +2115,27 @@ async def pool_extension_status() -> dict[str, object]:
     return extension_bridge.get_status()
 
 
+def _is_running_in_docker() -> bool:
+    """检测当前进程是否运行在 Docker / 容器环境中（无本机桌面浏览器）。"""
+    import os
+    from pathlib import Path
+
+    env_flag = os.getenv("AISTUDIO_IN_DOCKER", "").strip().lower()
+    if env_flag in ("1", "true", "yes", "on"):
+        return True
+    if env_flag in ("0", "false", "no", "off"):
+        return False
+    if Path("/.dockerenv").exists():
+        return True
+    try:
+        cgroup = Path("/proc/1/cgroup").read_text(encoding="utf-8", errors="ignore")
+        if any(k in cgroup for k in ("docker", "containerd", "kubepods", "podman")):
+            return True
+    except OSError:
+        pass
+    return False
+
+
 @protected_router.get("/pool/extension/browsers")
 async def pool_extension_browsers(
     runtime_state: RuntimeState = Depends(get_runtime_state),
@@ -2051,7 +2143,11 @@ async def pool_extension_browsers(
     """列出本机所有安装了本扩展的浏览器配置文件、在线实例及名下账号。"""
     from aistudio_api.infrastructure.browser import extension_bridge
 
-    return extension_bridge.get_browsers_overview(runtime_state)
+    overview = extension_bridge.get_browsers_overview(runtime_state)
+    return {
+        **overview,
+        "is_docker": _is_running_in_docker(),
+    }
 
 
 @protected_router.put("/pool/extension/browsers/settings")
@@ -2173,26 +2269,55 @@ def _detect_lan_ipv4_addresses() -> list[str]:
 @protected_router.get("/pool/network-info")
 async def pool_network_info(request: Request) -> dict[str, object]:
     """返回局域网/公网/域名调用所需的本机网络信息与安全配置检查结果。"""
+    import ipaddress
+    import os
+    import sys
+
     from aistudio_api.config import settings
     from aistudio_api.infrastructure.gateway.model_defaults import get_configured_api_keys
 
-    lan_ips = _detect_lan_ipv4_addresses()
+    is_docker = _is_running_in_docker()
+    raw_lan_ips = _detect_lan_ipv4_addresses()
     port = settings.port
     configured_keys = get_configured_api_keys() | settings.api_keys
     host_header = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").strip()
     scheme = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip()
+    current_origin = f"{scheme}://{host_header}" if host_header else f"http://127.0.0.1:{port}"
+    public_url = os.getenv("AISTUDIO_PUBLIC_URL", "").strip().rstrip("/") or None
+
+    # Docker bridge 模式下容器内探测到的是 172.16-31.x.x 虚拟网段，对外不可达；
+    # 若当前浏览器访问 Host 是真实局域网 IP，优先放入 lan_ips，并过滤掉容器虚拟网段。
+    def _is_docker_bridge_ip(ip_str: str) -> bool:
+        try:
+            addr = ipaddress.IPv4Address(ip_str)
+            return addr in ipaddress.IPv4Network("172.16.0.0/12")
+        except ValueError:
+            return False
+
+    lan_ips = [ip for ip in raw_lan_ips if not (is_docker and _is_docker_bridge_ip(ip))]
+    host_only = host_header.split(":", 1)[0].strip() if host_header else ""
+    try:
+        host_addr = ipaddress.IPv4Address(host_only)
+        if host_addr.is_private and not host_addr.is_loopback and host_only not in lan_ips:
+            lan_ips.insert(0, host_only)
+    except ValueError:
+        pass
 
     return {
         "port": port,
         "listen_host": "0.0.0.0",
+        "is_docker": is_docker,
+        "public_url": public_url,
         "lan_ips": lan_ips,
         "primary_lan_ip": lan_ips[0] if lan_ips else None,
-        "current_origin": f"{scheme}://{host_header}" if host_header else f"http://127.0.0.1:{port}",
+        "current_origin": current_origin,
         "api_key_configured": bool(configured_keys),
         "api_key_count": len(configured_keys),
         "web_password_configured": bool(settings.auth_enabled),
         "firewall_cmd_ps": (
             f'New-NetFirewallRule -DisplayName "aistudio-api-{port}" '
             f'-Direction Inbound -Protocol TCP -LocalPort {port} -Action Allow -Profile Private'
+            if (sys.platform == "win32" and not is_docker)
+            else ""
         ),
     }

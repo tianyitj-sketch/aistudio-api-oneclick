@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(html.dark, html.dark *));
 
 @theme {
-  /* 全新电光靛蓝 / 深海紫蓝主色系（替代旧版绿色） */
+  /* 默认星云紫蓝主色系（支持通过 html[data-accent] 动态切换主题色） */
   --color-brand-50: #eef2ff;
   --color-brand-100: #e0e7ff;
   --color-brand-200: #c7d2fe;
@@ -18,38 +18,144 @@
 
 :root {
   --color-brand: #4f46e5;
-  --surface-page: #edf1f8;
+  --surface-page: #edf2f9;
   --surface-card: #ffffff;
   --surface-subtle: #f5f7fc;
   --border-subtle: rgba(148, 163, 184, 0.25);
+  --glow-primary: rgba(99, 102, 241, 0.12);
+  --glow-secondary: rgba(14, 165, 233, 0.1);
+  --dot-color: rgba(100, 116, 139, 0.08);
+}
+
+/* 极光翠绿主题 */
+html[data-accent="emerald"] {
+  --color-brand-50: #ecfdf5;
+  --color-brand-100: #d1fae5;
+  --color-brand-200: #a7f3d0;
+  --color-brand-300: #6ee7b7;
+  --color-brand-400: #34d399;
+  --color-brand-500: #10b981;
+  --color-brand-600: #059669;
+  --color-brand-700: #047857;
+  --color-brand-800: #065f46;
+  --color-brand-900: #064e3b;
+  --color-brand: #059669;
+  --glow-primary: rgba(16, 185, 129, 0.13);
+  --glow-secondary: rgba(6, 182, 212, 0.1);
+}
+
+/* 流光琥珀主题 */
+html[data-accent="amber"] {
+  --color-brand-50: #fffbeb;
+  --color-brand-100: #fef3c7;
+  --color-brand-200: #fde68a;
+  --color-brand-300: #fcd34d;
+  --color-brand-400: #fbbf24;
+  --color-brand-500: #f59e0b;
+  --color-brand-600: #d97706;
+  --color-brand-700: #b45309;
+  --color-brand-800: #92400e;
+  --color-brand-900: #78350f;
+  --color-brand: #d97706;
+  --glow-primary: rgba(245, 158, 11, 0.13);
+  --glow-secondary: rgba(249, 115, 22, 0.09);
+}
+
+/* 赛博玫瑰主题 */
+html[data-accent="rose"] {
+  --color-brand-50: #fff1f2;
+  --color-brand-100: #ffe4e6;
+  --color-brand-200: #fecdd3;
+  --color-brand-300: #fda4af;
+  --color-brand-400: #fb7185;
+  --color-brand-500: #f43f5e;
+  --color-brand-600: #e11d48;
+  --color-brand-700: #be123c;
+  --color-brand-800: #9f1239;
+  --color-brand-900: #881337;
+  --color-brand: #e11d48;
+  --glow-primary: rgba(244, 63, 94, 0.12);
+  --glow-secondary: rgba(168, 85, 247, 0.1);
 }
 
 html.dark {
-  --color-brand: #818cf8;
-  --surface-page: #090d16;
-  --surface-card: #111827;
-  --surface-subtle: #161f32;
+  --color-brand: var(--color-brand-400);
+  --surface-page: #080c15;
+  --surface-card: #101726;
+  --surface-subtle: #151f33;
   --border-subtle: rgba(148, 163, 184, 0.16);
+  --dot-color: rgba(148, 163, 184, 0.065);
 }
 
 body {
   font-family: "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
   background-color: var(--surface-page);
   background-image:
-    radial-gradient(at 12% 0%, rgba(99, 102, 241, 0.09) 0px, transparent 48%),
-    radial-gradient(at 88% 8%, rgba(14, 165, 233, 0.08) 0px, transparent 42%);
+    radial-gradient(at 10% 0%, var(--glow-primary) 0px, transparent 48%),
+    radial-gradient(at 90% 6%, var(--glow-secondary) 0px, transparent 44%),
+    radial-gradient(var(--dot-color) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
   background-attachment: fixed;
   color: #0f172a;
   -webkit-font-smoothing: antialiased;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: background-color 0.25s ease, color 0.2s ease;
 }
 
 html.dark body {
   background-color: var(--surface-page);
   background-image:
-    radial-gradient(at 15% 0%, rgba(99, 102, 241, 0.16) 0px, transparent 50%),
-    radial-gradient(at 85% 6%, rgba(56, 189, 248, 0.1) 0px, transparent 44%);
+    radial-gradient(at 14% 0%, color-mix(in srgb, var(--color-brand-500) 20%, transparent) 0px, transparent 52%),
+    radial-gradient(at 86% 8%, var(--glow-secondary) 0px, transparent 46%),
+    radial-gradient(var(--dot-color) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
   color: #e2e8f0;
+}
+
+/* 等宽数字对齐，数据面板更利落 */
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 页面切换丝滑过渡 */
+.page-fade-enter-active,
+.page-fade-leave-active {
+  transition: opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1), transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.page-fade-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.page-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* 精致的卡片微光阴影与悬浮反馈 */
+.rounded-2xl.bg-white,
+.rounded-3xl.bg-white {
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 6px 20px -10px rgba(15, 23, 42, 0.07);
+}
+
+html.dark .rounded-2xl.bg-white,
+html.dark .rounded-3xl.bg-white {
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.04) inset,
+    0 10px 28px -12px rgba(0, 0, 0, 0.55);
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -14px, 0) scale(1.04);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 8s ease-in-out infinite;
 }
 
 /* ==================== 夜间模式全局语义适配层 ==================== */
@@ -58,16 +164,17 @@ html.dark body {
 html.dark .bg-white,
 html.dark .bg-white\/95,
 html.dark .bg-white\/90 {
-  background-color: rgba(17, 24, 39, 0.94);
+  background-color: rgba(16, 23, 38, 0.92);
 }
 
+html.dark .bg-white\/85,
 html.dark .bg-white\/80 {
-  background-color: rgba(17, 24, 39, 0.84);
+  background-color: rgba(16, 23, 38, 0.82);
 }
 
 html.dark .bg-slate-50,
 html.dark .bg-gray-50 {
-  background-color: #161f32;
+  background-color: #151f33;
 }
 
 html.dark .bg-slate-50\/90,
@@ -76,7 +183,7 @@ html.dark .bg-slate-50\/60,
 html.dark .bg-slate-50\/50,
 html.dark .bg-gray-50\/80,
 html.dark .bg-gray-50\/70 {
-  background-color: rgba(22, 31, 50, 0.85);
+  background-color: rgba(21, 31, 51, 0.85);
 }
 
 html.dark .bg-slate-100,
@@ -158,26 +265,30 @@ html.dark .divide-gray-200 > :not(:last-child) {
   border-color: rgba(148, 163, 184, 0.14);
 }
 
-/* 品牌与状态徽标/提示框的夜间暗底高亮 */
+/* 品牌与状态徽标/提示框的夜间暗底高亮（随主题色自动联动） */
 html.dark .bg-brand-50,
+html.dark .bg-brand-50\/20,
+html.dark .bg-brand-50\/30,
+html.dark .bg-brand-50\/50,
 html.dark .bg-brand-50\/60,
 html.dark .bg-brand-50\/80,
 html.dark .bg-brand-100 {
-  background-color: rgba(99, 102, 241, 0.16);
+  background-color: color-mix(in srgb, var(--color-brand-500) 16%, transparent);
 }
 html.dark .hover\:bg-brand-50:hover,
 html.dark .hover\:bg-brand-100:hover {
-  background-color: rgba(99, 102, 241, 0.26);
+  background-color: color-mix(in srgb, var(--color-brand-500) 26%, transparent);
 }
 html.dark .text-brand-600,
 html.dark .text-brand-700,
-html.dark .text-brand-800 {
-  color: #a5b4fc;
+html.dark .text-brand-800,
+html.dark .text-brand-900 {
+  color: var(--color-brand-300);
 }
 html.dark .border-brand-200,
 html.dark .border-brand-200\/80,
 html.dark .border-brand-300 {
-  border-color: rgba(129, 140, 248, 0.34);
+  border-color: color-mix(in srgb, var(--color-brand-400) 36%, transparent);
 }
 
 html.dark .bg-sky-50,
@@ -185,7 +296,8 @@ html.dark .bg-sky-50\/70 {
   background-color: rgba(14, 165, 233, 0.14);
 }
 html.dark .text-sky-600,
-html.dark .text-sky-700 {
+html.dark .text-sky-700,
+html.dark .text-sky-800 {
   color: #7dd3fc;
 }
 html.dark .border-sky-200,

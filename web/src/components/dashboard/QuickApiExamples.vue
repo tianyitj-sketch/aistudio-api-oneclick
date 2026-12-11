@@ -14,31 +14,20 @@ const baseUrl = computed(() => {
 
 const codeSnippets = computed(() => [
   {
-    title: 'cURL (标准 HTTP)',
+    title: 'OpenAI 兼容 / 酒馆 SillyTavern (cURL)',
     lang: 'bash',
-    code: `curl ${baseUrl.value}/v1beta/models/gemini-3.8-flash:generateContent \\
+    code: `curl ${baseUrl.value}/v1/chat/completions \\
+  -H "Authorization: Bearer your-api-key" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model": "gemini-2.5-pro", "messages": [{"role": "user", "content": "Hello"}]}'`,
+  },
+  {
+    title: 'Gemini 原生协议 (cURL)',
+    lang: 'bash',
+    code: `curl ${baseUrl.value}/v1beta/models/gemini-2.5-pro:generateContent \\
   -H "x-goog-api-key: your-api-key" \\
   -H "Content-Type: application/json" \\
   -d '{"contents": [{"role": "user", "parts": [{"text": "Hello"}]}]}'`,
-  },
-  {
-    title: 'Python (Google GenAI SDK)',
-    lang: 'python',
-    code: `from google import genai
-
-client = genai.Client(
-    api_key="your-api-key",
-    http_options={
-        "api_version": "v1beta",
-        "base_url": "${baseUrl.value}",
-    },
-)
-
-response = client.models.generate_content(
-    model="gemini-3.8-flash",
-    contents="Hello"
-)
-print(response.text)`,
   },
 ])
 

@@ -32,7 +32,11 @@ from aistudio_api.infrastructure.utils.logger import (
     setup_logging,
 )
 
-from .dependencies import require_api_key, require_web_auth
+from .dependencies import (
+    require_api_key,
+    require_api_key_dependency,
+    require_web_auth,
+)
 from .routes_accounts import router as accounts_router
 from .routes_gemini import router as gemini_router
 from .routes_models import public_router as models_public_router
@@ -398,12 +402,12 @@ app.include_router(
     accounts_router, prefix="/api", dependencies=[Depends(require_web_auth)]
 )
 app.include_router(accounts_router, dependencies=[Depends(require_web_auth)])
-app.include_router(gemini_router, dependencies=[Depends(require_api_key)])
+app.include_router(gemini_router, dependencies=[Depends(require_api_key_dependency)])
 # 模型列表默认公开：客户端常在没有/未填 Key 时先探测模型；对话接口仍需鉴权
 app.include_router(models_public_router)
 app.include_router(openai_public_router)
 # OpenAI 兼容协议（/v1/chat/completions 等），与 Google /v1beta 共用同一账号池
-app.include_router(openai_router, dependencies=[Depends(require_api_key)])
+app.include_router(openai_router, dependencies=[Depends(require_api_key_dependency)])
 
 
 def _is_openai_path(path: str) -> bool:

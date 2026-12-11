@@ -5,8 +5,10 @@ import { poolApi } from '@/api/pool.ts'
 import { useAccountsStore } from '@/stores/accounts.ts'
 import { useToastStore } from '@/stores/toast.ts'
 import { usePolling } from '@/composables/usePolling.ts'
+import { copyTextToClipboard } from '@/composables/useClipboard.ts'
 import type {
   ExtensionSyncStatus,
+  KeyUsageSnapshotResponse,
   ModelCatalogConfig,
   ModelCategoryInfo,
   ModelQuotaCard,
@@ -18,6 +20,7 @@ import Modal from '@/components/ui/Modal.vue'
 import {
   Activity,
   AlertTriangle,
+  BarChart3,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -39,6 +42,7 @@ const toast = useToastStore()
 
 const overview = ref<PoolOverview | null>(null)
 const extStatus = ref<ExtensionSyncStatus | null>(null)
+const keyUsage = ref<KeyUsageSnapshotResponse | null>(null)
 const modelCards = ref<ModelQuotaCard[]>([])
 const categories = ref<ModelCategoryInfo[]>([])
 const modelCatalog = ref<ModelCatalogConfig>({
@@ -126,15 +130,30 @@ const availableModelsCount = computed(() =>
   modelCards.value.filter((m) => m.status === 'available' || m.status === 'low').length,
 )
 
+const keyUsageItems = computed(() => {
+  const items = keyUsage.value?.items || []
+  return items.filter((item) => item.configured || item.today.requests > 0 || item.total.requests > 0)
+})
+
+function fmtCompactTokens(n: number | null | undefined): string {
+  const val = Number(n || 0)
+  if (val <= 0) return '0'
+  if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(2)}M`
+  if (val >= 1_000) return `${(val / 1_000).toFixed(1)}K`
+  return val.toLocaleString()
+}
+
 async function loadData() {
   loading.value = true
   try {
-    const [ov, quotas, ext] = await Promise.all([
+    const [ov, quotas, ext, usage] = await Promise.all([
       poolApi.overview().catch(() => null),
       poolApi.modelQuotas(chatOnly.value).catch(() => null),
       poolApi.extensionStatus().catch(() => null),
+      poolApi.keyUsage().catch(() => null),
     ])
     if (ov) overview.value = ov
+    if (usage) keyUsage.value = usage
     if (quotas) {
       modelCards.value = quotas.models || []
       categories.value = quotas.categories || []
@@ -433,10 +452,10 @@ function statusPill(card: ModelQuotaCard) {
 }
 
 async function copyText(text: string, hint = '已复制') {
-  try {
-    await navigator.clipboard.writeText(text)
+  const ok = await copyTextToClipboard(text)
+  if (ok) {
     toast.success(`${hint}: ${text}`)
-  } catch {
+  } else {
     toast.error('复制失败，请手动选择')
   }
 }
@@ -490,7 +509,8 @@ usePolling(loadData, 15000)
 <template>
   <div class="space-y-5">
     <!-- 顶部简洁状态条 -->
-    <div class="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-2xs">
+    <div class="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-2xs">
+      <div class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-500 via-sky-500 to-emerald-400 opacity-85" />
       <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <div class="flex flex-wrap items-center gap-2.5">
@@ -538,55 +558,85 @@ usePolling(loadData, 15000)
       </div>
 
       <!-- 4 个精简指标条 -->
-      <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+      <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
         <button
           type="button"
-          class="text-left rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-slate-100/70 px-3.5 py-2.5 transition-colors cursor-pointer"
+          class="text-left rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-slate-100/80 hover:-translate-y-0.5 hover:border-brand-300/70 px-3.5 py-3 transition-all cursor-pointer"
           @click="router.push('/accounts')"
         >
-          <div class="flex items-center gap-1.5 text-[11px] text-slate-500">
+          <div class="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
             <Users class="w-3.5 h-3.5 text-brand-600" />
             <span>号池可用账号</span>
           </div>
-          <div class="mt-1 text-lg font-bold font-mono text-slate-900">
+          <div class="mt-1.5 text-xl font-extrabold font-mono text-slate-900">
             {{ poolStats.available }} <span class="text-xs font-normal text-slate-400">/ {{ poolStats.total }}</span>
           </div>
         </button>
 
-        <div class="rounded-xl border border-emerald-200/70 bg-emerald-50/50 px-3.5 py-2.5">
-          <div class="flex items-center gap-1.5 text-[11px] text-emerald-700">
+        <div class="rounded-xl border border-emerald-200/70 bg-emerald-50/50 px-3.5 py-3 transition-all">
+          <div class="flex items-center gap-1.5 text-[11px] font-medium text-emerald-700">
             <Sparkles class="w-3.5 h-3.5" />
             <span>可调度模型总余次</span>
           </div>
-          <div class="mt-1 text-lg font-bold font-mono text-emerald-700">
+          <div class="mt-1.5 text-xl font-extrabold font-mono text-emerald-700">
             {{ totalRemainingAll.toLocaleString() }}
           </div>
         </div>
 
-        <div class="rounded-xl border border-amber-200/70 bg-amber-50/50 px-3.5 py-2.5">
-          <div class="flex items-center gap-1.5 text-[11px] text-amber-700">
+        <div class="rounded-xl border border-amber-200/70 bg-amber-50/50 px-3.5 py-3 transition-all">
+          <div class="flex items-center gap-1.5 text-[11px] font-medium text-amber-700">
             <Activity class="w-3.5 h-3.5" />
             <span>429 冷却中账号</span>
           </div>
-          <div class="mt-1 text-lg font-bold font-mono text-amber-700">
+          <div class="mt-1.5 text-xl font-extrabold font-mono text-amber-700">
             {{ poolStats.cooling }}
           </div>
         </div>
 
         <button
           type="button"
-          class="text-left rounded-xl border border-rose-200/70 bg-rose-50/50 hover:bg-rose-50 px-3.5 py-2.5 transition-colors cursor-pointer"
+          class="text-left rounded-xl border border-rose-200/70 bg-rose-50/50 hover:bg-rose-50 hover:-translate-y-0.5 px-3.5 py-3 transition-all cursor-pointer"
           @click="router.push('/cookies')"
         >
-          <div class="flex items-center gap-1.5 text-[11px] text-rose-700">
+          <div class="flex items-center gap-1.5 text-[11px] font-medium text-rose-700">
             <KeyRound class="w-3.5 h-3.5" />
             <span>会话失效账号</span>
           </div>
-          <div class="mt-1 text-lg font-bold font-mono text-rose-700">
+          <div class="mt-1.5 text-xl font-extrabold font-mono text-rose-700">
             {{ poolStats.expired }}
           </div>
         </button>
       </div>
+
+      <!-- 今日 API Key 用量快览（点击直达系统配置详情） -->
+      <button
+        v-if="keyUsageItems.length"
+        type="button"
+        class="mt-3 w-full text-left rounded-xl border border-brand-200/70 bg-brand-50/60 hover:bg-brand-50 px-3.5 py-2.5 transition-all cursor-pointer"
+        @click="router.push('/settings')"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 text-xs font-semibold text-brand-800">
+            <BarChart3 class="w-3.5 h-3.5 text-brand-600 shrink-0" />
+            <span>今日 API Key 用量</span>
+            <span class="font-mono font-normal text-[11px] text-slate-500">
+              合计 {{ (keyUsage?.totals?.today?.requests ?? 0).toLocaleString() }} 次 · {{ fmtCompactTokens(keyUsage?.totals?.today?.total_tokens) }} tok
+            </span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span
+              v-for="row in keyUsageItems.slice(0, 5)"
+              :key="row.key_id"
+              class="inline-flex items-center gap-1.5 rounded-full border border-brand-200/80 bg-white/90 px-2.5 py-0.5 text-[11px]"
+            >
+              <span class="font-semibold text-slate-700">{{ row.name }}</span>
+              <span class="font-mono text-brand-700 font-semibold">{{ row.today.requests }}次</span>
+              <span class="font-mono text-slate-400">({{ fmtCompactTokens(row.today.total_tokens) }})</span>
+            </span>
+            <span class="text-[11px] font-medium text-brand-600 ml-1">详情 →</span>
+          </div>
+        </div>
+      </button>
     </div>
 
     <!-- 账号需要验证提示 -->
@@ -624,16 +674,16 @@ usePolling(loadData, 15000)
     </div>
 
     <!-- 提示用户可开关客户端模型拉取 -->
-    <div class="rounded-2xl border border-indigo-200 bg-indigo-50 dark:border-indigo-500/40 dark:bg-slate-800/95 px-4 py-3 text-xs text-slate-800 dark:text-slate-100">
+    <div class="rounded-2xl border border-brand-200 bg-brand-50/80 dark:border-brand-400/35 dark:bg-slate-800/90 px-4 py-3 text-xs text-slate-800 dark:text-slate-100">
       <div class="flex items-start gap-2.5">
-        <Info class="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+        <Info class="w-4 h-4 text-brand-600 dark:text-brand-300 shrink-0 mt-0.5" />
         <div class="space-y-1 leading-relaxed">
           <div>
             <b class="text-slate-900 dark:text-white">客户端拉取开关说明：</b>
             你可以按<b>分类</b>、<b>单个模型</b>、或点开卡片底部的<b>流式 / 假流式（非流）/ 抗截断</b>独立控制客户端自动拉取是否显示；其中 <b>low / medium / high / extra high</b> 强制思考强度变体默认关闭。
           </div>
           <div class="text-slate-600 dark:text-slate-300">
-            关闭后<b>只是客户端拉取模型列表里看不到</b>，在客户端手写模型名或变体名（如 <code class="rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-1.5 py-0.5 font-mono text-[11px] text-slate-900 dark:text-indigo-300">gemini-3.8-flash-流式-low</code>、<code class="rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-1.5 py-0.5 font-mono text-[11px] text-slate-900 dark:text-indigo-300">gemini-3.8-flash-非流式-high</code>）<b>依旧可以正常调用</b>。
+            关闭后<b>只是客户端拉取模型列表里看不到</b>，在客户端手写模型名或变体名（如 <code class="rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-1.5 py-0.5 font-mono text-[11px] text-slate-900 dark:text-brand-300">gemini-3.8-flash-流式-low</code>、<code class="rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-1.5 py-0.5 font-mono text-[11px] text-slate-900 dark:text-brand-300">gemini-3.8-flash-非流式-high</code>）<b>依旧可以正常调用</b>。
           </div>
         </div>
       </div>

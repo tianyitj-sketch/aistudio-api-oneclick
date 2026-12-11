@@ -67,20 +67,29 @@ def require_web_auth(request: Request) -> None:
 
 
 def require_api_key(request: Request) -> None:
-    """保护对外 Gemini API 路由 (通过 config.yaml 中的 api_keys 配置)。"""
+    """保护对外 Gemini API 路由 (通过 config.yaml 中的 api_keys 配置)，并记录当前请求所属 API Key。"""
     from aistudio_api.infrastructure.gateway.model_defaults import (
+        get_configured_api_key_items,
         get_configured_api_keys,
     )
+    from aistudio_api.infrastructure.utils.key_usage import (
+        ADMIN_KEY_ID,
+        ANONYMOUS_KEY_ID,
+        set_current_api_key,
+    )
 
+    configured_items = get_configured_api_key_items()
     configured_keys = get_configured_api_keys()
     all_valid_keys = configured_keys | settings.api_keys
 
     # 如果 config.yaml 与环境变量均未配置任何 Key，则 API 免密开放
     if not all_valid_keys:
+        set_current_api_key(ANONYMOUS_KEY_ID, "免密访问")
         return
 
     token = _extract_request_token(request)
     if not token:
+        set_current_api_key(None, None)
         client_ip = request.client.host if request.client else "unknown"
         logger.warning("API 鉴权失败: 客户端=%s, 缺少 API Key", client_ip)
         raise HTTPException(
@@ -93,6 +102,15 @@ def require_api_key(request: Request) -> None:
         )
 
     if token in all_valid_keys:
+        matched_name = next(
+            (
+                str(item.get("name") or "API Key").strip() or "API Key"
+                for item in configured_items
+                if item.get("key") == token
+            ),
+            "环境变量 Key",
+        )
+        set_current_api_key(token, matched_name)
         return
 
     # 匹配管理密码（管理员具备超级 API 访问权限）
@@ -102,7 +120,9 @@ def require_api_key(request: Request) -> None:
         and settings.web_password.strip()
         and secrets.compare_digest(token, settings.web_password)
     ):
+        set_current_api_key(ADMIN_KEY_ID, "管理密码")
         return
+    set_current_api_key(None, None)
     client_ip = request.client.host if request.client else "unknown"
     logger.warning("API 鉴权失败: 客户端=%s, API Key 无效", client_ip)
     raise HTTPException(
@@ -113,6 +133,11 @@ def require_api_key(request: Request) -> None:
         },
         headers={"WWW-Authenticate": "Bearer"},
     )
+
+
+async def require_api_key_dependency(request: Request) -> None:
+    """Async FastAPI dependency wrapper so ContextVar API Key identity persists into async handlers."""
+    require_api_key(request)
 
 
 def get_client() -> AIStudioClient:

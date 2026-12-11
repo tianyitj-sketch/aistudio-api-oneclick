@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { systemApi } from '@/api/system.ts'
+import { poolApi } from '@/api/pool.ts'
 import { useToastStore } from '@/stores/toast.ts'
 import type { ApiKeyItem } from '@/types'
+import type { KeyUsageSnapshotResponse } from '@/types/pool.ts'
 import Button from '@/components/ui/Button.vue'
 import Modal from '@/components/ui/Modal.vue'
 import { useClipboard } from '@/composables/useClipboard.ts'
@@ -17,11 +19,15 @@ import {
   Edit2,
   ShieldCheck,
   AlertTriangle,
+  RefreshCw,
+  BarChart3,
+  RotateCcw,
 } from 'lucide-vue-next'
 
 const toast = useToastStore()
 
 const apiKeys = ref<ApiKeyItem[]>([])
+const usageSnapshot = ref<KeyUsageSnapshotResponse | null>(null)
 const loading = ref(false)
 const visibleKeys = ref<Set<string>>(new Set())
 const { copy, copied } = useClipboard()
@@ -37,15 +43,60 @@ const editModalOpen = ref(false)
 const editingKey = ref<ApiKeyItem | null>(null)
 const editKeyNameInput = ref('')
 
+function fmtTokens(n: number | null | undefined): string {
+  const val = Number(n || 0)
+  if (val <= 0) return '0'
+  if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(2)}M`
+  if (val >= 1_000) return `${(val / 1_000).toFixed(1)}K`
+  return val.toLocaleString()
+}
+
+const totalRequestsAll = computed(() => usageSnapshot.value?.totals?.total?.requests ?? 0)
+const totalTokensAll = computed(() => usageSnapshot.value?.totals?.total?.total_tokens ?? 0)
+const todayRequestsAll = computed(() => usageSnapshot.value?.totals?.today?.requests ?? 0)
+const todayTokensAll = computed(() => usageSnapshot.value?.totals?.today?.total_tokens ?? 0)
+
+const extraUsageRows = computed(() => {
+  if (!usageSnapshot.value) return []
+  return usageSnapshot.value.items.filter(
+    (item) => !item.configured && (item.total.requests > 0 || item.today.requests > 0),
+  )
+})
+
+function sharePercent(requests: number): number {
+  const denom = totalRequestsAll.value
+  if (!denom || requests <= 0) return 0
+  return Math.min(100, Math.round((requests / denom) * 100))
+}
+
 async function loadApiKeys() {
   loading.value = true
   try {
-    apiKeys.value = await systemApi.listApiKeys()
+    const [keysRes, usageRes] = await Promise.all([
+      systemApi.listApiKeys(),
+      poolApi.keyUsage().catch(() => null),
+    ])
+    apiKeys.value = keysRes
+    if (usageRes) usageSnapshot.value = usageRes
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : '获取 API Key 列表失败'
     toast.error(msg)
   } finally {
     loading.value = false
+  }
+}
+
+async function handleResetUsage(key?: string, label?: string) {
+  const tip = key
+    ? `确定清空「${label || '该密钥'}」的用量统计吗？`
+    : '确定清空全部 API Key 的今日与累计用量统计吗？（不影响密钥本身）'
+  if (!confirm(tip)) return
+  try {
+    await poolApi.resetKeyUsage(key)
+    toast.success(key ? `已清空「${label || '该密钥'}」的用量统计` : '已清空全部用量统计')
+    await loadApiKeys()
+  } catch (err: unknown) {
+    toast.error(err instanceof Error ? err.message : '重置失败')
   }
 }
 
@@ -143,7 +194,25 @@ async function handleDeleteKey(item: ApiKeyItem) {
         </div>
       </div>
 
-      <div>
+      <div class="flex flex-wrap items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          :loading="loading"
+          @click="loadApiKeys"
+        >
+          <RefreshCw class="w-3.5 h-3.5" />
+          <span>刷新统计</span>
+        </Button>
+        <Button
+          v-if="totalRequestsAll > 0"
+          variant="ghost"
+          size="sm"
+          @click="handleResetUsage()"
+        >
+          <RotateCcw class="w-3.5 h-3.5" />
+          <span>清空统计</span>
+        </Button>
         <Button
           variant="primary"
           size="sm"
@@ -155,6 +224,21 @@ async function handleDeleteKey(item: ApiKeyItem) {
       </div>
     </div>
 
+    <!-- 按 Key 汇总统计概览 -->
+    <div
+      v-if="usageSnapshot && (apiKeys.length || extraUsageRows.length)"
+      class="rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+    >
+      <div class="flex items-center gap-2 text-slate-700 font-semibold">
+        <BarChart3 class="w-4 h-4 text-brand-600" />
+        <span>按 API Key 用量统计（{{ usageSnapshot.today_date }}）</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-4 font-mono text-[11px] text-slate-600">
+        <span>今日总计：<b class="text-slate-900">{{ todayRequestsAll }}</b> 次 · <b class="text-brand-700">{{ fmtTokens(todayTokensAll) }}</b> tok</span>
+        <span>累计总计：<b class="text-slate-900">{{ totalRequestsAll }}</b> 次 · <b class="text-brand-700">{{ fmtTokens(totalTokensAll) }}</b> tok</span>
+      </div>
+    </div>
+
     <!-- Status Banner -->
     <div
       v-if="!apiKeys.length"
@@ -162,12 +246,12 @@ async function handleDeleteKey(item: ApiKeyItem) {
     >
       <AlertTriangle class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
       <div>
-        未配置 API Key 时接口开放访问。添加密钥后将对入站请求进行校验。
+        未配置 API Key 时接口开放访问。添加密钥后将对入站请求进行校验，并按不同密钥分别统计你与朋友的调用次数和 Token 消耗。
       </div>
     </div>
     <!-- Key List Table -->
     <div
-      v-if="apiKeys.length"
+      v-if="apiKeys.length || extraUsageRows.length"
       class="overflow-x-auto border border-gray-100 rounded-xl"
     >
       <table class="w-full text-left border-collapse text-xs">
@@ -180,7 +264,13 @@ async function handleDeleteKey(item: ApiKeyItem) {
               API 密钥 (Token)
             </th>
             <th class="py-3 px-4">
-              创建时间
+              今日用量
+            </th>
+            <th class="py-3 px-4">
+              累计用量
+            </th>
+            <th class="py-3 px-4">
+              最近使用
             </th>
             <th class="py-3 px-4 text-right">
               操作
@@ -205,6 +295,20 @@ async function handleDeleteKey(item: ApiKeyItem) {
                 >
                   <Edit2 class="w-3 h-3" />
                 </button>
+              </div>
+              <div
+                v-if="totalRequestsAll > 0"
+                class="mt-1.5 flex items-center gap-1.5"
+              >
+                <div class="w-20 h-1.5 rounded-full bg-gray-100 overflow-hidden">
+                  <div
+                    class="h-full rounded-full bg-brand-500 transition-all"
+                    :style="{ width: `${sharePercent(item.usage?.total?.requests ?? 0)}%` }"
+                  />
+                </div>
+                <span class="text-[10px] font-mono text-gray-400">
+                  {{ sharePercent(item.usage?.total?.requests ?? 0) }}%
+                </span>
               </div>
             </td>
 
@@ -249,13 +353,46 @@ async function handleDeleteKey(item: ApiKeyItem) {
               </div>
             </td>
 
-            <!-- Created At -->
-            <td class="py-3.5 px-4 text-gray-400 font-mono">
-              {{ item.created_at || '配置文件导入' }}
+            <!-- Today Usage -->
+            <td class="py-3.5 px-4 font-mono whitespace-nowrap">
+              <div class="font-semibold text-gray-800">
+                {{ item.usage?.today?.requests ?? 0 }} 次
+                <span
+                  v-if="(item.usage?.today?.errors ?? 0) > 0"
+                  class="text-[10px] font-normal text-rose-500"
+                >({{ item.usage?.today?.errors }} 错)</span>
+              </div>
+              <div class="text-[11px] text-gray-400">
+                {{ fmtTokens(item.usage?.today?.total_tokens) }} tok
+              </div>
+            </td>
+
+            <!-- Total Usage -->
+            <td class="py-3.5 px-4 font-mono whitespace-nowrap">
+              <div class="font-semibold text-gray-800">
+                {{ item.usage?.total?.requests ?? 0 }} 次
+              </div>
+              <div class="text-[11px] text-gray-400">
+                {{ fmtTokens(item.usage?.total?.total_tokens) }} tok
+              </div>
+            </td>
+
+            <!-- Last Used -->
+            <td class="py-3.5 px-4 text-gray-400 font-mono whitespace-nowrap">
+              {{ item.usage?.last_used_text || item.created_at || '-' }}
             </td>
 
             <!-- Actions -->
-            <td class="py-3.5 px-4 text-right">
+            <td class="py-3.5 px-4 text-right whitespace-nowrap">
+              <button
+                v-if="(item.usage?.total?.requests ?? 0) > 0"
+                type="button"
+                class="text-gray-400 hover:text-amber-600 p-1.5 rounded-lg hover:bg-amber-50 transition-colors cursor-pointer mr-1"
+                title="清空该 Key 用量统计"
+                @click="handleResetUsage(item.key, item.name)"
+              >
+                <RotateCcw class="w-3.5 h-3.5" />
+              </button>
               <button
                 type="button"
                 class="text-gray-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
@@ -263,6 +400,41 @@ async function handleDeleteKey(item: ApiKeyItem) {
                 @click="handleDeleteKey(item)"
               >
                 <Trash2 class="w-4 h-4" />
+              </button>
+            </td>
+          </tr>
+
+          <!-- 额外记录：管理密码 / 免密访问 / 已删密钥的历史用量 -->
+          <tr
+            v-for="extra in extraUsageRows"
+            :key="extra.key_id"
+            class="bg-slate-50/40 text-gray-500"
+          >
+            <td class="py-3 px-4 font-semibold text-gray-600">
+              {{ extra.name }}
+            </td>
+            <td class="py-3 px-4 font-mono text-[11px] text-gray-400">
+              {{ extra.key_preview }}
+            </td>
+            <td class="py-3 px-4 font-mono whitespace-nowrap">
+              <div>{{ extra.today.requests }} 次</div>
+              <div class="text-[11px] text-gray-400">{{ fmtTokens(extra.today.total_tokens) }} tok</div>
+            </td>
+            <td class="py-3 px-4 font-mono whitespace-nowrap">
+              <div>{{ extra.total.requests }} 次</div>
+              <div class="text-[11px] text-gray-400">{{ fmtTokens(extra.total.total_tokens) }} tok</div>
+            </td>
+            <td class="py-3 px-4 font-mono text-gray-400 whitespace-nowrap">
+              {{ extra.last_used_text || '-' }}
+            </td>
+            <td class="py-3 px-4 text-right">
+              <button
+                type="button"
+                class="text-gray-400 hover:text-amber-600 p-1.5 rounded-lg hover:bg-amber-50 transition-colors cursor-pointer"
+                title="清空该项统计"
+                @click="handleResetUsage(extra.key_id, extra.name)"
+              >
+                <RotateCcw class="w-3.5 h-3.5" />
               </button>
             </td>
           </tr>

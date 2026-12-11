@@ -7,6 +7,7 @@ import type {
   EnhancementsConfig,
   ErrorListResponse,
   ExtensionSyncStatus,
+  KeyUsageSnapshotResponse,
   LiveModelsResponse,
   ModelCatalogConfig,
   ModelQuotasResponse,
@@ -229,5 +230,16 @@ export const poolApi = {
 
   networkInfo(): Promise<NetworkInfoResponse> {
     return request<NetworkInfoResponse>('/pool/network-info')
+  },
+
+  keyUsage(): Promise<KeyUsageSnapshotResponse> {
+    return request<KeyUsageSnapshotResponse>('/pool/key-usage')
+  },
+
+  resetKeyUsage(key?: string): Promise<{ ok: boolean; cleared: number }> {
+    return request<{ ok: boolean; cleared: number }>('/pool/key-usage/reset', {
+      method: 'POST',
+      body: JSON.stringify({ key: key || null }),
+    })
   },
 }

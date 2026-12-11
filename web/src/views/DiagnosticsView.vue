@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { poolApi } from '@/api/pool.ts'
 import { useToastStore } from '@/stores/toast.ts'
 import { usePolling } from '@/composables/usePolling.ts'
+import { copyTextToClipboard } from '@/composables/useClipboard.ts'
 import type { ActivityEntry, BackendLogEntry, ErrorRecord } from '@/types/pool.ts'
 import Button from '@/components/ui/Button.vue'
 import {
@@ -38,6 +39,20 @@ const activity = ref<ActivityEntry[]>([])
 const activeCount = ref(0)
 const activityTotals = ref({ ok: 0, error: 0, avg_ms: 0 })
 const activityLoading = ref(false)
+const activityKeyFilter = ref<string>('ALL')
+
+const activityKeyOptions = computed(() => {
+  const names = new Set<string>()
+  for (const item of activity.value) {
+    if (item.api_key_name) names.add(item.api_key_name)
+  }
+  return Array.from(names)
+})
+
+const filteredActivity = computed(() => {
+  if (activityKeyFilter.value === 'ALL') return activity.value
+  return activity.value.filter((item) => (item.api_key_name || '-') === activityKeyFilter.value)
+})
 
 const filteredLogs = computed(() => {
   const kw = logSearch.value.trim().toLowerCase()
@@ -182,11 +197,11 @@ function fmtMs(ms: number | null) {
 }
 
 async function copyError(item: ErrorRecord) {
-  try {
-    await navigator.clipboard.writeText(JSON.stringify(item, null, 2))
+  const ok = await copyTextToClipboard(JSON.stringify(item, null, 2))
+  if (ok) {
     toast.success('已复制完整报错详情')
-  } catch {
-    toast.error('复制失败')
+  } else {
+    toast.error('复制失败，请手动选中复制')
   }
 }
 
@@ -194,11 +209,11 @@ async function copyLogsText() {
   const txt = filteredLogs.value
     .map((l) => `${l.time} [${l.level}] [${l.logger}] ${l.message}`)
     .join('\n')
-  try {
-    await navigator.clipboard.writeText(txt)
+  const ok = await copyTextToClipboard(txt)
+  if (ok) {
     toast.success('已复制当前日志内容')
-  } catch {
-    toast.error('复制失败')
+  } else {
+    toast.error('复制失败，请手动选中复制')
   }
 }
 
@@ -389,6 +404,14 @@ usePolling(() => {
         </div>
 
         <div class="flex items-center gap-1.5">
+          <select
+            v-if="activityKeyOptions.length"
+            v-model="activityKeyFilter"
+            class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-brand-500"
+          >
+            <option value="ALL">全部 API Key</option>
+            <option v-for="k in activityKeyOptions" :key="k" :value="k">{{ k }}</option>
+          </select>
           <Button variant="outline" size="sm" :loading="activityLoading" @click="loadActivity">
             <RefreshCw class="w-3.5 h-3.5" /><span>刷新</span>
           </Button>
@@ -398,7 +421,7 @@ usePolling(() => {
         </div>
       </div>
 
-      <div v-if="!activity.length" class="rounded-xl border border-dashed border-slate-200 p-10 text-center text-xs text-slate-400">
+      <div v-if="!filteredActivity.length" class="rounded-xl border border-dashed border-slate-200 p-10 text-center text-xs text-slate-400">
         还没有调用记录。
       </div>
 
@@ -407,6 +430,7 @@ usePolling(() => {
           <thead class="bg-slate-50 text-slate-500 border-b border-slate-100">
             <tr>
               <th class="px-3 py-2 font-medium">时间</th>
+              <th class="px-3 py-2 font-medium">调用方 (Key)</th>
               <th class="px-3 py-2 font-medium">模型</th>
               <th class="px-3 py-2 font-medium">协议</th>
               <th class="px-3 py-2 font-medium">思考强度</th>
@@ -419,8 +443,13 @@ usePolling(() => {
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100 font-mono text-[11px]">
-            <tr v-for="item in activity" :key="item.id" class="hover:bg-slate-50/70">
+            <tr v-for="item in filteredActivity" :key="item.id" class="hover:bg-slate-50/70">
               <td class="px-3 py-2 text-slate-400 whitespace-nowrap">{{ item.time }}</td>
+              <td class="px-3 py-2 whitespace-nowrap font-sans">
+                <span class="inline-flex items-center rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[11px] font-semibold text-indigo-700">
+                  {{ item.api_key_name || '-' }}
+                </span>
+              </td>
               <td class="px-3 py-2 text-slate-800 max-w-[220px] truncate">{{ (item.model || '-').replace(/^models\//, '') }}</td>
               <td class="px-3 py-2 text-slate-500">{{ item.protocol }} · {{ item.mode }}</td>
               <td class="px-3 py-2 whitespace-nowrap">

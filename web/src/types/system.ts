@@ -30,10 +30,35 @@ export interface UpdateLoggingConfigResponse {
 export interface HealthCheckResponse {
   status: string
 }
+export interface ApiKeyUsageCounters {
+  requests: number
+  success: number
+  errors: number
+  prompt_tokens: number
+  completion_tokens: number
+  total_tokens: number
+}
+
+export interface ApiKeyModelUsageItem {
+  model: string
+  requests: number
+  total_tokens: number
+}
+
+export interface ApiKeyUsageSummary {
+  today_date: string
+  today: ApiKeyUsageCounters
+  total: ApiKeyUsageCounters
+  last_used_at?: number | null
+  last_used_text?: string | null
+  top_models?: ApiKeyModelUsageItem[]
+}
+
 export interface ApiKeyItem {
   name: string
   key: string
   created_at?: string | null
+  usage?: ApiKeyUsageSummary | null
 }
 
 export interface CreateApiKeyRequest {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { poolApi } from '@/api/pool.ts'
 import { useToastStore } from '@/stores/toast.ts'
 import { usePolling } from '@/composables/usePolling.ts'
@@ -25,6 +25,7 @@ const toast = useToastStore()
 const cookieStatus = ref<CookieKeepalive | null>(null)
 const extensionStatus = ref<ExtensionSyncStatus | null>(null)
 const browsersData = ref<BrowsersOverviewResponse | null>(null)
+const isDocker = computed(() => Boolean(browsersData.value?.is_docker))
 const loading = ref(false)
 const saving = ref(false)
 const formInitialized = ref(false)
@@ -198,7 +199,11 @@ async function browserRefreshOne(accountId: string) {
       toast.success(res.changed ? `扩展刷新成功：更新 ${res.changed} 项 Cookie` : '扩展已同步最新 Cookie')
       await loadAll(false)
     } else if (res.needs_login) {
-      toast.error('当前浏览器尚未登录 Google PG，请点「打开 PG 登录」在浏览器里登录一次')
+      toast.error(
+        isDocker.value
+          ? '远程浏览器当前尚未登录 Google PG，请在极空间 Chromium 或电脑浏览器登录一次后再试'
+          : '当前浏览器尚未登录 Google PG，请点「打开 PG 登录」在浏览器里登录一次',
+      )
     } else {
       toast.error(res.error || '刷新未成功')
     }
@@ -288,7 +293,7 @@ usePolling(() => void loadAll(false), 15000)
             <Download class="w-3.5 h-3.5" />
             <span>一键导入所有 Cookie</span>
           </Button>
-          <Button variant="outline" size="sm" :loading="loading" @click="openPgAndSync()">
+          <Button v-if="!isDocker" variant="outline" size="sm" :loading="loading" @click="openPgAndSync()">
             <ExternalLink class="w-3.5 h-3.5" />
             <span>启动已启用浏览器 PG</span>
           </Button>
@@ -297,6 +302,13 @@ usePolling(() => void loadAll(false), 15000)
             <span>立即全部续期</span>
           </Button>
         </div>
+      </div>
+
+      <div
+        v-if="isDocker"
+        class="rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-2 text-xs text-sky-800"
+      >
+        当前运行在 <b>Docker / NAS 模式</b>（容器内无桌面浏览器），已自动隐藏本机拉起浏览器按钮。请在电脑 Chrome/Edge 中使用同步扩展推送 Cookie；电脑关机时，网关仍会按下方「网关续期间隔」自动后台保活。
       </div>
 
       <div
@@ -364,7 +376,7 @@ usePolling(() => void loadAll(false), 15000)
             （新建 Edge/Chrome 配置文件并加载同一 extension 目录，即可多开另一组 10 账号）
           </span>
         </div>
-        <Button variant="outline" size="sm" :loading="loading" @click="launchBrowserPg()">
+        <Button v-if="!isDocker" variant="outline" size="sm" :loading="loading" @click="launchBrowserPg()">
           <ExternalLink class="w-3.5 h-3.5" /><span>一键启动全部已勾选浏览器</span>
         </Button>
       </div>
@@ -373,10 +385,10 @@ usePolling(() => void loadAll(false), 15000)
         v-if="!browsersData?.profiles?.length && !browsersData?.instances?.length"
         class="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400"
       >
-        暂未检测到已加载扩展的 Chrome/Edge 配置文件。请在任意 Chrome/Edge 配置中加载 extension 目录。
+        {{ isDocker ? '暂未检测到在线的远程电脑浏览器扩展。请在电脑 Chrome/Edge 加载 extension 并填好网关地址与密码。' : '暂未检测到已加载扩展的 Chrome/Edge 配置文件。请在任意 Chrome/Edge 配置中加载 extension 目录。' }}
       </div>
 
-      <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div v-else-if="browsersData?.profiles?.length" class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div
           v-for="prof in (browsersData?.profiles || [])"
           :key="prof.profile_key"
@@ -409,7 +421,7 @@ usePolling(() => void loadAll(false), 15000)
             </div>
 
             <div class="flex items-center gap-2 shrink-0">
-              <label class="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer bg-white border border-slate-200 rounded-lg px-2 py-1">
+              <label v-if="!isDocker" class="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer bg-white border border-slate-200 rounded-lg px-2 py-1">
                 <input
                   type="checkbox"
                   :checked="prof.auto_launch"
@@ -427,7 +439,7 @@ usePolling(() => void loadAll(false), 15000)
               >
                 <Download class="w-3 h-3" /><span>导入账号</span>
               </Button>
-              <Button variant="outline" size="sm" @click="launchBrowserPg(prof.profile_key)">
+              <Button v-if="!isDocker" variant="outline" size="sm" @click="launchBrowserPg(prof.profile_key)">
                 <ExternalLink class="w-3 h-3" /><span>打开</span>
               </Button>
             </div>
@@ -455,20 +467,36 @@ usePolling(() => void loadAll(false), 15000)
         </div>
       </div>
 
-      <!-- 若存在自定义扩展实例（如非默认目录）也列出来 -->
+      <!-- 远程/自定义扩展实例卡片（Docker 模式下主要通过这里展示电脑端在线扩展） -->
       <div
         v-if="browsersData?.instances?.length"
-        class="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2 text-[11px] text-slate-500"
+        class="pt-2 border-t border-slate-100 space-y-2"
       >
-        <span>已记录扩展实例：</span>
-        <span
-          v-for="inst in browsersData.instances"
-          :key="inst.instance_id"
-          class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono"
-          :class="inst.connected ? 'border-brand-200 bg-brand-50 text-brand-800' : 'border-slate-200 bg-slate-50 text-slate-500'"
-        >
-          {{ inst.browser_label }} ({{ inst.accounts.length }} 账号 · {{ inst.connected ? '在线' : '离线' }})
-        </span>
+        <div class="text-[11px] font-medium text-slate-500">已连接/记录的浏览器扩展实例：</div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          <div
+            v-for="inst in browsersData.instances"
+            :key="inst.instance_id"
+            class="flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs"
+            :class="inst.connected ? 'border-brand-200 bg-brand-50/50 text-brand-900' : 'border-slate-200 bg-slate-50/60 text-slate-600'"
+          >
+            <div class="min-w-0">
+              <div class="font-semibold truncate">{{ inst.browser_label }}</div>
+              <div class="text-[11px] font-mono text-slate-500">
+                {{ inst.accounts.length }} 账号 · {{ inst.connected ? '扩展在线' : '离线' }} · {{ inst.instance_id.slice(-6) }}
+              </div>
+            </div>
+            <Button
+              v-if="inst.connected"
+              variant="primary"
+              size="sm"
+              :loading="loading"
+              @click="importAllFromBrowsers(inst.instance_id)"
+            >
+              <Download class="w-3 h-3" /><span>导入账号</span>
+            </Button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -527,7 +555,7 @@ usePolling(() => void loadAll(false), 15000)
                   <Button variant="outline" size="sm" :loading="loading" @click="browserRefreshOne(row.id)">
                     <RefreshCw class="w-3 h-3" /><span>扩展无感知刷新</span>
                   </Button>
-                  <Button variant="outline" size="sm" @click="browserLoginOne(row.id)">
+                  <Button v-if="!isDocker" variant="outline" size="sm" @click="browserLoginOne(row.id)">
                     <KeyRound class="w-3 h-3" /><span>打开 PG 登录</span>
                   </Button>
                   <Button variant="outline" size="sm" :loading="loading" @click="refreshCookiesNow(row.id)">

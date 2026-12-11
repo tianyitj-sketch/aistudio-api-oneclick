@@ -172,6 +172,7 @@ export interface BrowsersOverviewResponse {
   instances: BrowserInstanceInfo[]
   cookie_id_to_browser: Record<string, string>
   connected_count: number
+  is_docker?: boolean
 }
 
 export interface ExtensionSyncStatus {
@@ -232,6 +233,7 @@ export interface ActivityEntry {
   account_id: string | null
   account_email: string | null
   auth_user: string | null
+  api_key_name?: string | null
 }
 
 export interface ActivitySnapshot {
@@ -447,9 +449,61 @@ export interface PoolAccountRow {
   last_rate_limited: string | null
 }
 
+export interface KeyUsageItem {
+  key_id: string
+  name: string
+  configured: boolean
+  key_preview: string
+  today_date: string
+  today: {
+    requests: number
+    success: number
+    errors: number
+    prompt_tokens: number
+    completion_tokens: number
+    total_tokens: number
+  }
+  total: {
+    requests: number
+    success: number
+    errors: number
+    prompt_tokens: number
+    completion_tokens: number
+    total_tokens: number
+  }
+  last_used_at: number | null
+  last_used_text: string | null
+  top_models: { model: string; requests: number; total_tokens: number }[]
+}
+
+export interface KeyUsageSnapshotResponse {
+  today_date: string
+  items: KeyUsageItem[]
+  totals: {
+    today: {
+      requests: number
+      success: number
+      errors: number
+      prompt_tokens: number
+      completion_tokens: number
+      total_tokens: number
+    }
+    total: {
+      requests: number
+      success: number
+      errors: number
+      prompt_tokens: number
+      completion_tokens: number
+      total_tokens: number
+    }
+  }
+}
+
 export interface NetworkInfoResponse {
   port: number
   listen_host: string
+  is_docker?: boolean
+  public_url?: string | null
   lan_ips: string[]
   primary_lan_ip: string | null
   current_origin: string

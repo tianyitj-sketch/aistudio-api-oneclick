@@ -2,8 +2,23 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 
 export type ThemePreference = 'light' | 'dark' | 'system'
+export type AccentTheme = 'indigo' | 'emerald' | 'amber' | 'rose'
+
+export interface AccentOption {
+  id: AccentTheme
+  label: string
+  swatch: string
+}
+
+export const ACCENT_OPTIONS: AccentOption[] = [
+  { id: 'indigo', label: '星云紫蓝', swatch: '#6366f1' },
+  { id: 'emerald', label: '极光翠绿', swatch: '#10b981' },
+  { id: 'amber', label: '流光琥珀', swatch: '#f59e0b' },
+  { id: 'rose', label: '赛博玫瑰', swatch: '#f43f5e' },
+]
 
 const STORAGE_KEY = 'aistudio_theme'
+const ACCENT_STORAGE_KEY = 'aistudio_accent'
 
 function readStoredPreference(): ThemePreference {
   if (typeof window === 'undefined') return 'light'
@@ -12,8 +27,18 @@ function readStoredPreference(): ThemePreference {
   return 'light'
 }
 
+function readStoredAccent(): AccentTheme {
+  if (typeof window === 'undefined') return 'indigo'
+  const raw = window.localStorage.getItem(ACCENT_STORAGE_KEY)
+  if (raw === 'indigo' || raw === 'emerald' || raw === 'amber' || raw === 'rose') {
+    return raw
+  }
+  return 'indigo'
+}
+
 export const useThemeStore = defineStore('theme', () => {
   const preference = ref<ThemePreference>(readStoredPreference())
+  const accent = ref<AccentTheme>(readStoredAccent())
   const systemDark = ref(
     typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-color-scheme: dark)').matches,
@@ -31,6 +56,7 @@ export const useThemeStore = defineStore('theme', () => {
     const root = document.documentElement
     root.classList.toggle('dark', dark)
     root.dataset.theme = dark ? 'dark' : 'light'
+    root.dataset.accent = accent.value
     root.style.colorScheme = dark ? 'dark' : 'light'
   }
 
@@ -38,6 +64,14 @@ export const useThemeStore = defineStore('theme', () => {
     preference.value = next
     if (typeof window !== 'undefined') {
       window.localStorage.setItem(STORAGE_KEY, next)
+    }
+    applyDomTheme()
+  }
+
+  function setAccent(next: AccentTheme) {
+    accent.value = next
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(ACCENT_STORAGE_KEY, next)
     }
     applyDomTheme()
   }
@@ -63,8 +97,10 @@ export const useThemeStore = defineStore('theme', () => {
 
   return {
     preference,
+    accent,
     isDark,
     setTheme,
+    setAccent,
     toggleTheme,
     initTheme,
   }

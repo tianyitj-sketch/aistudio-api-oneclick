@@ -5,6 +5,7 @@ import { useAccountsStore } from '@/stores/accounts.ts'
 import { useSystemStore } from '@/stores/system.ts'
 import { useToastStore } from '@/stores/toast.ts'
 import { usePolling } from '@/composables/usePolling.ts'
+import { copyTextToClipboard } from '@/composables/useClipboard.ts'
 import type {
   ActivityEntry,
   CookieKeepalive,
@@ -553,10 +554,10 @@ function fmtMs(ms: number | null) {
 }
 
 async function copyText(text: string) {
-  try {
-    await navigator.clipboard.writeText(text)
+  const ok = await copyTextToClipboard(text)
+  if (ok) {
     toast.success('已复制')
-  } catch {
+  } else {
     toast.error('复制失败，请手动选择')
   }
 }
@@ -594,10 +595,10 @@ function errorStatusClass(status: number) {
 
 async function copyError(item: ErrorRecord) {
   const text = JSON.stringify(item, null, 2)
-  try {
-    await navigator.clipboard.writeText(text)
+  const ok = await copyTextToClipboard(text)
+  if (ok) {
     toast.success('已复制该条报错（含原始内容与堆栈）')
-  } catch {
+  } else {
     toast.error('复制失败，请手动选择文本')
   }
 }
@@ -783,10 +784,10 @@ async function saveResetConfig() {
 }
 
 async function copyTextPlain(text: string) {
-  try {
-    await navigator.clipboard.writeText(text)
+  const ok = await copyTextToClipboard(text)
+  if (ok) {
     toast.success('已复制到剪贴板')
-  } catch {
+  } else {
     toast.error('复制失败，请手动选择复制')
   }
 }

@@ -19,16 +19,74 @@ const activeMode = ref<'lan' | 'public' | 'domain'>('lan')
 const customPublicHost = ref('')
 const customDomain = ref('api.example.com')
 
+const isDocker = computed(() => Boolean(netInfo.value?.is_docker))
 const port = computed(() => netInfo.value?.port || 8080)
 
+const browserOrigin = computed(() => {
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return window.location.origin.replace(/\/+$/, '')
+  }
+  return (netInfo.value?.current_origin || `http://127.0.0.1:${port.value}`).replace(/\/+$/, '')
+})
+
+const browserHost = computed(() => {
+  if (typeof window !== 'undefined' && window.location?.hostname) {
+    return window.location.hostname
+  }
+  return ''
+})
+
+function isPrivateOrLocalHost(host: string): boolean {
+  if (!host) return true
+  if (host === 'localhost' || host === '127.0.0.1' || host === '::1') return true
+  return (
+    host.startsWith('192.168.') ||
+    host.startsWith('10.') ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+  )
+}
+
 const selectedLanBase = computed(() => {
+  const host = browserHost.value
+  // Docker / 反向代理 / 端口映射场景下，当前浏览器地址就是最准确的宿主机 IP + 映射端口
+  if (host && host !== 'localhost' && host !== '127.0.0.1') {
+    if (isDocker.value || isPrivateOrLocalHost(host)) {
+      return browserOrigin.value
+    }
+  }
   const ip = netInfo.value?.primary_lan_ip || '192.168.1.100'
   return `http://${ip}:${port.value}`
 })
 
+const displayLanCandidates = computed(() => {
+  const list: string[] = []
+  const seen = new Set<string>()
+  const add = (url: string) => {
+    const clean = url.replace(/\/+$/, '')
+    if (!clean || seen.has(clean)) return
+    seen.add(clean)
+    list.push(clean)
+  }
+  if (browserHost.value && browserHost.value !== 'localhost' && browserHost.value !== '127.0.0.1') {
+    add(browserOrigin.value)
+  }
+  if (!isDocker.value && netInfo.value?.lan_ips?.length) {
+    for (const ip of netInfo.value.lan_ips) {
+      add(`http://${ip}:${port.value}`)
+    }
+  }
+  return list
+})
+
 const publicBase = computed(() => {
   const raw = customPublicHost.value.trim()
-  if (!raw) return `http://你的公网IP:${port.value}`
+  if (!raw) {
+    if (netInfo.value?.public_url) return netInfo.value.public_url.replace(/\/+$/, '')
+    if (browserHost.value && !isPrivateOrLocalHost(browserHost.value)) {
+      return browserOrigin.value
+    }
+    return `http://你的公网IP:${port.value}`
+  }
   if (/^https?:\/\//i.test(raw)) return raw.replace(/\/+$/, '')
   return raw.includes(':') ? `http://${raw}` : `http://${raw}:${port.value}`
 })
@@ -84,6 +142,13 @@ const curlSnippet = computed(() => `curl ${activeBaseUrl.value}/v1/chat/completi
 async function loadNetwork() {
   try {
     netInfo.value = await poolApi.networkInfo()
+    if (!customPublicHost.value) {
+      if (netInfo.value?.public_url) {
+        customPublicHost.value = netInfo.value.public_url
+      } else if (browserHost.value && !isPrivateOrLocalHost(browserHost.value)) {
+        customPublicHost.value = browserOrigin.value
+      }
+    }
   } catch {
     // 忽略失败
   }
@@ -164,22 +229,27 @@ onMounted(() => {
     <div v-if="activeMode === 'lan'" class="space-y-3 text-xs">
       <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">
         <div class="text-slate-700 font-medium">
-          网关默认监听 <code class="font-mono bg-white px-1.5 py-0.5 rounded border border-slate-200">0.0.0.0:{{ port }}</code>，同一 Wi-Fi / 局域网下的手机、平板或另一台电脑可直接访问：
+          <template v-if="isDocker">
+            当前运行在 <code class="font-mono bg-white px-1.5 py-0.5 rounded border border-slate-200">Docker / NAS</code> 模式（容器内端口 {{ port }}），已自动识别当前浏览器访问的实际宿主机地址与映射端口：
+          </template>
+          <template v-else>
+            网关默认监听 <code class="font-mono bg-white px-1.5 py-0.5 rounded border border-slate-200">0.0.0.0:{{ port }}</code>，同一 Wi-Fi / 局域网下的手机、平板或另一台电脑可直接访问：
+          </template>
         </div>
-        <div v-if="netInfo?.lan_ips?.length" class="flex flex-wrap gap-2">
+        <div v-if="displayLanCandidates.length" class="flex flex-wrap gap-2">
           <button
-            v-for="ip in netInfo.lan_ips"
-            :key="ip"
+            v-for="base in displayLanCandidates"
+            :key="base"
             type="button"
             class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-slate-800 hover:border-brand-300 cursor-pointer"
-            @click="handleCopy(`http://${ip}:${port}/v1`, `lan-${ip}`)"
+            @click="handleCopy(`${base}/v1`, `lan-${base}`)"
           >
-            <span>http://{{ ip }}:{{ port }}/v1</span>
-            <Check v-if="copied === `lan-${ip}`" class="w-3 h-3 text-emerald-600" />
+            <span>{{ base }}/v1</span>
+            <Check v-if="copied === `lan-${base}`" class="w-3 h-3 text-emerald-600" />
             <Copy v-else class="w-3 h-3 text-slate-400" />
           </button>
         </div>
-        <div v-else class="text-slate-400">未检测到局域网 IPv4，请在终端执行 ipconfig 查看。</div>
+        <div v-else class="text-slate-400">未检测到局域网 IPv4，请直接用你打开本面板的「宿主机 IP:映射端口」作为接入地址。</div>
       </div>
 
       <div v-if="netInfo?.firewall_cmd_ps" class="rounded-xl border border-slate-200 bg-slate-900 text-slate-100 p-3 space-y-1.5">

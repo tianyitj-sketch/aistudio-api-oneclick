@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { poolApi } from '@/api/pool.ts'
 import { systemApi } from '@/api/system.ts'
 import { useToastStore } from '@/stores/toast.ts'
@@ -35,6 +35,12 @@ const savingEnh = ref(false)
 const liveModels = ref<LiveModel[]>([])
 const liveLoading = ref(false)
 const liveChatOnly = ref(false)
+const browserPortLabel = computed(() => {
+  if (typeof window === 'undefined') return ''
+  const p = window.location.port || (window.location.protocol === 'https:' ? '443' : '80')
+  const internalPort = String(config.value?.port || 8080)
+  return p && p !== internalPort ? `外部 :${p} → 容器 :${internalPort}` : `:${internalPort}`
+})
 
 async function loadConfig() {
   try {
@@ -288,7 +294,7 @@ onMounted(() => {
             <Server class="w-4 h-4 text-blue-600" />
             <span>服务端口与签名器</span>
           </div>
-          <div class="text-base font-bold text-slate-900 font-mono">:{{ config?.port || 8080 }}</div>
+          <div class="text-base font-bold text-slate-900 font-mono">{{ browserPortLabel }}</div>
           <div class="text-[11px] mt-1" :class="config?.signer_ready ? 'text-emerald-600' : 'text-amber-600'">
             WAA 本地 IPC: {{ config?.signer_ready ? '已就绪' : '未编译' }}
           </div>
