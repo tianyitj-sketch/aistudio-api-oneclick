@@ -512,3 +512,35 @@ export interface NetworkInfoResponse {
   web_password_configured: boolean
   firewall_cmd_ps: string
 }
+
+export interface MihomoConfigResponse {
+  api_url: string
+  has_secret: boolean
+  test_url: string
+  configured: boolean
+}
+
+export interface MihomoGroupInfo {
+  name: string
+  type: string
+  selectable: boolean
+  now: string
+  all: string[]
+  hidden?: boolean
+  icon?: string
+}
+
+export interface MihomoNodeInfo {
+  name: string
+  type: string
+  delay: number | null
+  alive: boolean
+  udp: boolean
+}
+
+export interface MihomoProxiesResponse {
+  ok: boolean
+  api_url: string
+  groups: MihomoGroupInfo[]
+  nodes: Record<string, MihomoNodeInfo>
+}

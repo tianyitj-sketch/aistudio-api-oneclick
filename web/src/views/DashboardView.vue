@@ -16,6 +16,7 @@ import type {
   QuotaResetUpdate,
 } from '@/types/pool.ts'
 import Button from '@/components/ui/Button.vue'
+import BatteryBar from '@/components/ui/BatteryBar.vue'
 import Modal from '@/components/ui/Modal.vue'
 import {
   Activity,
@@ -141,6 +142,19 @@ function fmtCompactTokens(n: number | null | undefined): string {
   if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(2)}M`
   if (val >= 1_000) return `${(val / 1_000).toFixed(1)}K`
   return val.toLocaleString()
+}
+
+function keyTodayShare(requests: number): number {
+  const total = keyUsage.value?.totals?.today?.requests ?? 0
+  if (!total || requests <= 0) return 0
+  return Math.max(4, Math.min(100, Math.round((requests / total) * 100)))
+}
+
+function pctColorClass(card: ModelQuotaCard): string {
+  if (card.status === 'locked' || card.status === 'unavailable') return 'text-slate-400'
+  if (card.status === 'cooling' || card.remain_pct <= 20) return 'text-rose-600 dark:text-fuchsia-400'
+  if (card.remain_pct <= 50) return 'text-orange-600 dark:text-amber-300'
+  return 'text-blue-600 dark:text-cyan-300'
 }
 
 async function loadData() {
@@ -426,14 +440,6 @@ async function toggleChatOnly(next: boolean) {
   await loadData()
 }
 
-function progressBarClass(card: ModelQuotaCard) {
-  if (card.status === 'locked' || card.status === 'unavailable') return 'bg-slate-300 dark:bg-slate-700'
-  if (card.status === 'cooling' || card.remain_pct <= 0) return 'bg-rose-500'
-  if (card.remain_pct <= 20) return 'bg-amber-400'
-  if (card.remain_pct <= 50) return 'bg-sky-500'
-  return 'bg-gradient-to-r from-brand-500 to-sky-500'
-}
-
 function statusPill(card: ModelQuotaCard) {
   if (card.status === 'locked') {
     const tiers = card.required_tiers?.length ? card.required_tiers.join('/') : '付费'
@@ -514,7 +520,7 @@ usePolling(loadData, 15000)
       <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <div class="flex flex-wrap items-center gap-2.5">
-            <h2 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
+            <h2 class="text-xl sm:text-2xl font-black tracking-tight grad-title">
               可用模型额度总览
             </h2>
             <span class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
@@ -557,86 +563,97 @@ usePolling(loadData, 15000)
         </div>
       </div>
 
-      <!-- 4 个精简指标条 -->
+      <!-- 4 个精简指标条（带顶部渐变光带） -->
       <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
         <button
           type="button"
-          class="text-left rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-slate-100/80 hover:-translate-y-0.5 hover:border-brand-300/70 px-3.5 py-3 transition-all cursor-pointer"
+          class="relative overflow-hidden text-left rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-slate-100/80 hover:-translate-y-0.5 hover:border-brand-300/70 px-3.5 py-3 transition-all cursor-pointer"
           @click="router.push('/accounts')"
         >
+          <div class="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-sky-400 via-blue-500 to-indigo-500 dark:from-cyan-400 dark:to-indigo-500" />
           <div class="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
             <Users class="w-3.5 h-3.5 text-brand-600" />
             <span>号池可用账号</span>
           </div>
-          <div class="mt-1.5 text-xl font-extrabold font-mono text-slate-900">
+          <div class="mt-1.5 text-2xl font-black font-mono grad-title">
             {{ poolStats.available }} <span class="text-xs font-normal text-slate-400">/ {{ poolStats.total }}</span>
           </div>
         </button>
 
-        <div class="rounded-xl border border-emerald-200/70 bg-emerald-50/50 px-3.5 py-3 transition-all">
+        <div class="relative overflow-hidden rounded-xl border border-emerald-200/70 bg-emerald-50/50 px-3.5 py-3 transition-all">
+          <div class="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-emerald-400 to-cyan-400" />
           <div class="flex items-center gap-1.5 text-[11px] font-medium text-emerald-700">
             <Sparkles class="w-3.5 h-3.5" />
             <span>可调度模型总余次</span>
           </div>
-          <div class="mt-1.5 text-xl font-extrabold font-mono text-emerald-700">
+          <div class="mt-1.5 text-2xl font-black font-mono text-emerald-700">
             {{ totalRemainingAll.toLocaleString() }}
           </div>
         </div>
 
-        <div class="rounded-xl border border-amber-200/70 bg-amber-50/50 px-3.5 py-3 transition-all">
+        <div class="relative overflow-hidden rounded-xl border border-amber-200/70 bg-amber-50/50 px-3.5 py-3 transition-all">
+          <div class="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-amber-400 to-orange-500" />
           <div class="flex items-center gap-1.5 text-[11px] font-medium text-amber-700">
             <Activity class="w-3.5 h-3.5" />
             <span>429 冷却中账号</span>
           </div>
-          <div class="mt-1.5 text-xl font-extrabold font-mono text-amber-700">
+          <div class="mt-1.5 text-2xl font-black font-mono text-amber-700">
             {{ poolStats.cooling }}
           </div>
         </div>
 
         <button
           type="button"
-          class="text-left rounded-xl border border-rose-200/70 bg-rose-50/50 hover:bg-rose-50 hover:-translate-y-0.5 px-3.5 py-3 transition-all cursor-pointer"
+          class="relative overflow-hidden text-left rounded-xl border border-rose-200/70 bg-rose-50/50 hover:bg-rose-50 hover:-translate-y-0.5 px-3.5 py-3 transition-all cursor-pointer"
           @click="router.push('/cookies')"
         >
+          <div class="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-rose-400 via-pink-500 to-purple-500" />
           <div class="flex items-center gap-1.5 text-[11px] font-medium text-rose-700">
             <KeyRound class="w-3.5 h-3.5" />
             <span>会话失效账号</span>
           </div>
-          <div class="mt-1.5 text-xl font-extrabold font-mono text-rose-700">
+          <div class="mt-1.5 text-2xl font-black font-mono text-rose-700">
             {{ poolStats.expired }}
           </div>
         </button>
       </div>
 
-      <!-- 今日 API Key 用量快览（点击直达系统配置详情） -->
-      <button
+      <!-- 今日 API Key 用量分布（带电池能量条，点击直达系统配置详情） -->
+      <div
         v-if="keyUsageItems.length"
-        type="button"
-        class="mt-3 w-full text-left rounded-xl border border-brand-200/70 bg-brand-50/60 hover:bg-brand-50 px-3.5 py-2.5 transition-all cursor-pointer"
+        class="mt-3.5 rounded-xl border border-brand-200/70 bg-brand-50/50 p-3.5 space-y-2.5 cursor-pointer transition-all hover:border-brand-300"
         @click="router.push('/settings')"
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5 text-xs font-semibold text-brand-800">
+          <div class="flex items-center gap-1.5 text-xs font-bold grad-title">
             <BarChart3 class="w-3.5 h-3.5 text-brand-600 shrink-0" />
-            <span>今日 API Key 用量</span>
+            <span>今日 API Key 用量分布</span>
             <span class="font-mono font-normal text-[11px] text-slate-500">
               合计 {{ (keyUsage?.totals?.today?.requests ?? 0).toLocaleString() }} 次 · {{ fmtCompactTokens(keyUsage?.totals?.today?.total_tokens) }} tok
             </span>
           </div>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span
-              v-for="row in keyUsageItems.slice(0, 5)"
-              :key="row.key_id"
-              class="inline-flex items-center gap-1.5 rounded-full border border-brand-200/80 bg-white/90 px-2.5 py-0.5 text-[11px]"
-            >
-              <span class="font-semibold text-slate-700">{{ row.name }}</span>
-              <span class="font-mono text-brand-700 font-semibold">{{ row.today.requests }}次</span>
-              <span class="font-mono text-slate-400">({{ fmtCompactTokens(row.today.total_tokens) }})</span>
-            </span>
-            <span class="text-[11px] font-medium text-brand-600 ml-1">详情 →</span>
+          <span class="text-[11px] font-semibold text-brand-600">查看明细 →</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <div
+            v-for="row in keyUsageItems.slice(0, 6)"
+            :key="row.key_id"
+            class="rounded-xl border border-slate-200/70 bg-white/85 px-3 py-2 space-y-1.5"
+          >
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="font-bold text-slate-800 truncate">{{ row.name }}</span>
+              <span class="font-mono font-bold text-[11px] text-brand-700 shrink-0">
+                {{ row.today.requests }}次 · {{ fmtCompactTokens(row.today.total_tokens) }}
+              </span>
+            </div>
+            <BatteryBar
+              size="sm"
+              :percent="keyTodayShare(row.today.requests)"
+              :muted="row.today.requests === 0"
+            />
           </div>
         </div>
-      </button>
+      </div>
     </div>
 
     <!-- 账号需要验证提示 -->
@@ -895,17 +912,20 @@ usePolling(loadData, 15000)
           </div>
         </div>
 
-        <!-- 核心：上面是进度条，下面是次数 -->
+        <!-- 核心：电池形态 3 档动态渐变电量条，下面是次数 -->
         <div class="space-y-2">
-          <div class="flex items-center gap-2">
-            <div class="h-2.5 flex-1 rounded-full bg-slate-100 overflow-hidden">
-              <div
-                class="h-full rounded-full transition-all duration-500"
-                :class="progressBarClass(card)"
-                :style="{ width: `${card.status === 'locked' || card.status === 'unavailable' ? 0 : Math.max(card.remaining_requests > 0 ? 3 : 0, Math.round(card.remain_pct))}%` }"
+          <div class="flex items-center gap-2.5">
+            <div class="flex-1 min-w-0">
+              <BatteryBar
+                :percent="card.status === 'locked' || card.status === 'unavailable' ? 0 : Math.max(card.remaining_requests > 0 ? 4 : 0, Math.round(card.remain_pct))"
+                :muted="card.status === 'locked' || card.status === 'unavailable'"
+                :force-low="card.status === 'cooling' || card.remaining_requests <= 0"
               />
             </div>
-            <span class="font-mono text-[11px] font-semibold text-slate-600 w-10 text-right">
+            <span
+              class="font-mono text-xs font-black w-10 text-right shrink-0"
+              :class="pctColorClass(card)"
+            >
               {{ card.status === 'locked' ? '-' : `${Math.round(card.remain_pct)}%` }}
             </span>
           </div>

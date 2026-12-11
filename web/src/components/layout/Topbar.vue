@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Menu, Key, RefreshCw, ShieldAlert, ShieldCheck, Sun, Moon } from 'lucide-vue-next'
+import { Menu, Key, RefreshCw, ShieldAlert, ShieldCheck, Sun, Moon, Clock } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth.ts'
-import { ACCENT_OPTIONS, useThemeStore } from '@/stores/theme.ts'
+import { useThemeStore, type ThemePreference } from '@/stores/theme.ts'
 
 defineProps<{
   title: string
@@ -16,10 +16,21 @@ const emit = defineEmits<{
 
 const authStore = useAuthStore()
 const themeStore = useThemeStore()
+
+const THEME_MODES: { id: ThemePreference; label: string; tip: string }[] = [
+  { id: 'auto', label: '自动', tip: '按时间自动切换：07:00~19:00 白天冰川 / 19:00~07:00 夜晚深空' },
+  { id: 'light', label: '白天', tip: '固定白天模式（冰川渐变）' },
+  { id: 'dark', label: '夜晚', tip: '固定夜晚模式（深空赛博指挥舱）' },
+]
 </script>
 
 <template>
-  <header class="h-16 bg-white/78 dark:bg-slate-900/78 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 transition-colors">
+  <header
+    class="h-16 backdrop-blur-2xl border-b px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 transition-colors"
+    :class="themeStore.isDark
+      ? 'bg-[#070b16]/82 border-cyan-400/18'
+      : 'bg-white/75 border-white/95 shadow-[0_4px_20px_-14px_rgba(15,23,42,0.12)]'"
+  >
     <div class="flex items-center gap-3 min-w-0">
       <button
         type="button"
@@ -28,7 +39,7 @@ const themeStore = useThemeStore()
       >
         <Menu class="w-5 h-5" />
       </button>
-      <h1 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 tracking-tight truncate">
+      <h1 class="text-base sm:text-lg font-black tracking-tight truncate grad-title">
         {{ title }}
       </h1>
     </div>
@@ -52,41 +63,39 @@ const themeStore = useThemeStore()
         <span>鉴权已启用</span>
       </div>
 
-      <!-- 主题配色一键切换 -->
+      <!-- 昼夜三态切换：按时间自动 / 手动白天 B / 手动夜晚 A -->
       <div
-        class="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-xl border border-slate-200/85 dark:border-slate-700/80 bg-slate-50/85 dark:bg-slate-800/75"
-        title="切换控制台主题色"
+        class="inline-flex items-center p-0.5 rounded-xl border text-[11px] font-semibold"
+        :class="themeStore.isDark
+          ? 'bg-slate-900/90 border-cyan-400/25'
+          : 'bg-slate-100/90 border-slate-200/80'"
       >
         <button
-          v-for="opt in ACCENT_OPTIONS"
-          :key="opt.id"
+          v-for="m in THEME_MODES"
+          :key="m.id"
           type="button"
-          class="w-3.5 h-3.5 rounded-full transition-all cursor-pointer"
-          :class="themeStore.accent === opt.id
-            ? 'scale-115 ring-2 ring-offset-2 ring-slate-400/70 dark:ring-slate-300/70 dark:ring-offset-slate-900'
-            : 'opacity-65 hover:opacity-100 hover:scale-110'"
-          :style="{ backgroundColor: opt.swatch }"
-          :title="`主题色：${opt.label}`"
-          @click="themeStore.setAccent(opt.id)"
-        />
+          class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg transition-all cursor-pointer"
+          :class="themeStore.preference === m.id
+            ? (themeStore.isDark
+              ? 'bg-cyan-500/25 text-cyan-200 shadow-xs'
+              : 'bg-white text-indigo-700 shadow-xs')
+            : (themeStore.isDark
+              ? 'text-slate-400 hover:text-slate-200'
+              : 'text-slate-500 hover:text-slate-800')"
+          :title="m.tip"
+          @click="themeStore.setTheme(m.id)"
+        >
+          <Clock v-if="m.id === 'auto'" class="w-3 h-3 shrink-0" />
+          <Sun v-else-if="m.id === 'light'" class="w-3 h-3 text-amber-500 shrink-0" />
+          <Moon v-else class="w-3 h-3 text-cyan-400 shrink-0" />
+          <span class="hidden sm:inline">{{ m.label }}</span>
+        </button>
       </div>
-
-      <!-- 白天 / 夜间模式切换按钮 -->
-      <button
-        type="button"
-        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-800/80 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-brand-300 dark:hover:border-brand-400/50 hover:text-brand-600 dark:hover:text-brand-300 transition-all cursor-pointer"
-        :title="themeStore.isDark ? '当前为夜间模式，点击切换为白天模式' : '当前为白天模式，点击切换为夜间模式'"
-        @click="themeStore.toggleTheme()"
-      >
-        <Sun v-if="themeStore.isDark" class="w-3.5 h-3.5 text-amber-400 shrink-0" />
-        <Moon v-else class="w-3.5 h-3.5 text-brand-600 shrink-0" />
-        <span class="hidden sm:inline">{{ themeStore.isDark ? '夜间' : '白天' }}</span>
-      </button>
 
       <button
         type="button"
         :disabled="refreshing"
-        class="p-2 text-slate-500 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all cursor-pointer disabled:opacity-50"
+        class="p-2 text-slate-500 hover:text-brand-600 dark:text-slate-400 dark:hover:text-cyan-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all cursor-pointer disabled:opacity-50"
         title="刷新数据"
         @click="emit('refresh')"
       >
@@ -99,10 +108,10 @@ const themeStore = useThemeStore()
       <button
         v-if="authStore.authEnabled"
         type="button"
-        class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 rounded-xl transition-colors cursor-pointer"
+        class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100/90 dark:bg-slate-800/90 hover:bg-slate-200/80 dark:hover:bg-slate-700 rounded-xl transition-colors cursor-pointer"
         @click="emit('openTokenModal')"
       >
-        <Key class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+        <Key class="w-3.5 h-3.5 text-slate-500 dark:text-cyan-400" />
         <span class="hidden sm:inline">密码设置</span>
         <span class="sm:hidden">密码</span>
       </button>

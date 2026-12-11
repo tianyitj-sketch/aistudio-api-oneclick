@@ -306,9 +306,9 @@ usePolling(() => void loadAll(false), 15000)
 
       <div
         v-if="isDocker"
-        class="rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-2 text-xs text-sky-800"
+        class="rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-2.5 text-xs text-sky-800 leading-relaxed"
       >
-        当前运行在 <b>Docker / NAS 模式</b>（容器内无桌面浏览器），已自动隐藏本机拉起浏览器按钮。请在电脑 Chrome/Edge 中使用同步扩展推送 Cookie；电脑关机时，网关仍会按下方「网关续期间隔」自动后台保活。
+        当前运行在 <b>Docker / NAS 模式</b>（本容器内不含桌面浏览器），已自动隐藏本机拉起浏览器按钮。请通过<b>极空间独立 Chromium 浏览器容器</b>或电脑浏览器中的同步扩展推送 Cookie；只要下方扩展保持在线，即可 24 小时自动续期。
       </div>
 
       <div
@@ -328,8 +328,8 @@ usePolling(() => void loadAll(false), 15000)
           <span>开启自动续期</span>
         </label>
 
-        <label class="flex items-center gap-1.5 text-slate-700">
-          <span>网关续期间隔</span>
+        <label class="flex items-center gap-1.5 text-slate-700" title="仅在无浏览器扩展在线时生效；扩展在线时会自动跳过网关直连续期以避免风控">
+          <span>离线兜底间隔</span>
           <input
             v-model.number="form.interval_minutes"
             type="number"
@@ -385,7 +385,7 @@ usePolling(() => void loadAll(false), 15000)
         v-if="!browsersData?.profiles?.length && !browsersData?.instances?.length"
         class="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400"
       >
-        {{ isDocker ? '暂未检测到在线的远程电脑浏览器扩展。请在电脑 Chrome/Edge 加载 extension 并填好网关地址与密码。' : '暂未检测到已加载扩展的 Chrome/Edge 配置文件。请在任意 Chrome/Edge 配置中加载 extension 目录。' }}
+        {{ isDocker ? '暂未检测到在线的远程浏览器扩展。请在极空间 Chromium 容器或电脑 Chrome/Edge 中加载 extension 并填好网关地址与密码。' : '暂未检测到已加载扩展的 Chrome/Edge 配置文件。请在任意 Chrome/Edge 配置中加载 extension 目录。' }}
       </div>
 
       <div v-else-if="browsersData?.profiles?.length" class="grid grid-cols-1 md:grid-cols-2 gap-3">

@@ -2,11 +2,11 @@
 import { ref, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.ts'
-import { ACCENT_OPTIONS, useThemeStore } from '@/stores/theme.ts'
+import { useThemeStore, type ThemePreference } from '@/stores/theme.ts'
 import { useToastStore } from '@/stores/toast.ts'
 import Button from '@/components/ui/Button.vue'
 import ToastContainer from '@/components/ui/ToastContainer.vue'
-import { Lock, Eye, EyeOff, ShieldCheck, AlertCircle, Sun, Moon, Sparkles } from 'lucide-vue-next'
+import { Lock, Eye, EyeOff, ShieldCheck, AlertCircle, Sun, Moon, Clock, Sparkles } from 'lucide-vue-next'
 
 const router = useRouter()
 const route = useRoute()
@@ -18,6 +18,12 @@ const inputToken = ref('')
 const showPassword = ref(false)
 const loading = ref(false)
 const errorMsg = ref('')
+
+const THEME_MODES: { id: ThemePreference; label: string }[] = [
+  { id: 'auto', label: '自动' },
+  { id: 'light', label: '白天' },
+  { id: 'dark', label: '夜晚' },
+]
 
 onMounted(async () => {
   if (authStore.token) {
@@ -68,55 +74,64 @@ async function handleLogin() {
     <!-- 动态环境柔光球 -->
     <div class="pointer-events-none fixed inset-0 overflow-hidden -z-10">
       <div
-        class="animate-float-slow absolute -top-24 left-1/2 -translate-x-1/2 h-80 w-80 rounded-full blur-3xl opacity-30 dark:opacity-25"
-        style="background: radial-gradient(circle, var(--color-brand-400), transparent 70%);"
+        class="animate-float-slow absolute -top-24 left-1/2 -translate-x-1/2 h-96 w-96 rounded-full blur-3xl opacity-35 dark:opacity-25"
+        :style="{ background: themeStore.isDark ? 'radial-gradient(circle, #22d3ee, transparent 70%)' : 'radial-gradient(circle, #38bdf8, transparent 70%)' }"
       />
       <div
-        class="animate-float-slow absolute bottom-[-100px] right-[12%] h-72 w-72 rounded-full blur-3xl opacity-25 dark:opacity-20"
-        style="animation-delay: -4s; background: radial-gradient(circle, #38bdf8, transparent 70%);"
+        class="animate-float-slow absolute bottom-[-100px] right-[12%] h-80 w-80 rounded-full blur-3xl opacity-30 dark:opacity-25"
+        style="animation-delay: -4s;"
+        :style="{ background: themeStore.isDark ? 'radial-gradient(circle, #a855f7, transparent 70%)' : 'radial-gradient(circle, #6366f1, transparent 70%)' }"
       />
     </div>
 
-    <!-- 右上角主题色 + 亮暗切换 -->
-    <div class="fixed top-4 right-4 flex items-center gap-2">
-      <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md shadow-xs">
-        <button
-          v-for="opt in ACCENT_OPTIONS"
-          :key="opt.id"
-          type="button"
-          class="w-3.5 h-3.5 rounded-full transition-all cursor-pointer"
-          :class="themeStore.accent === opt.id
-            ? 'scale-115 ring-2 ring-offset-2 ring-slate-400/70 dark:ring-slate-300/70 dark:ring-offset-slate-900'
-            : 'opacity-65 hover:opacity-100 hover:scale-110'"
-          :style="{ backgroundColor: opt.swatch }"
-          :title="`主题色：${opt.label}`"
-          @click="themeStore.setAccent(opt.id)"
-        />
-      </div>
-
+    <!-- 右上角昼夜三态切换 -->
+    <div
+      class="fixed top-4 right-4 inline-flex items-center p-0.5 rounded-xl border backdrop-blur-xl text-xs font-semibold shadow-sm"
+      :class="themeStore.isDark
+        ? 'bg-slate-900/85 border-cyan-400/25'
+        : 'bg-white/80 border-white/95'"
+    >
       <button
+        v-for="m in THEME_MODES"
+        :key="m.id"
         type="button"
-        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-brand-300 transition-all cursor-pointer shadow-xs"
-        @click="themeStore.toggleTheme()"
+        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg transition-all cursor-pointer"
+        :class="themeStore.preference === m.id
+          ? (themeStore.isDark ? 'bg-cyan-500/25 text-cyan-200' : 'bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-xs')
+          : (themeStore.isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')"
+        @click="themeStore.setTheme(m.id)"
       >
-        <Sun v-if="themeStore.isDark" class="w-3.5 h-3.5 text-amber-400" />
-        <Moon v-else class="w-3.5 h-3.5 text-brand-600" />
-        <span>{{ themeStore.isDark ? '夜间模式' : '白天模式' }}</span>
+        <Clock v-if="m.id === 'auto'" class="w-3.5 h-3.5" />
+        <Sun v-else-if="m.id === 'light'" class="w-3.5 h-3.5" />
+        <Moon v-else class="w-3.5 h-3.5" />
+        <span>{{ m.label }}</span>
       </button>
     </div>
 
-    <!-- 玻璃拟态登录卡片 -->
-    <div class="w-full max-w-md bg-white/88 dark:bg-slate-900/85 backdrop-blur-2xl rounded-3xl shadow-2xl shadow-slate-900/10 dark:shadow-black/50 border border-slate-200/80 dark:border-slate-700/60 p-8 sm:p-10 transition-all">
+    <!-- 玻璃拟态登录卡片（白天冰川 / 夜晚深空赛博指挥舱） -->
+    <div class="relative overflow-hidden w-full max-w-md bg-white rounded-3xl p-8 sm:p-10 transition-all">
+      <div
+        class="pointer-events-none absolute inset-x-0 top-0 h-1"
+        :class="themeStore.isDark
+          ? 'bg-gradient-to-r from-cyan-400 via-indigo-500 to-purple-500'
+          : 'bg-gradient-to-r from-sky-400 via-indigo-500 to-violet-500'"
+      />
+
       <!-- Header / Logo -->
       <div class="text-center mb-8">
-        <div class="relative w-16 h-16 bg-gradient-to-br from-brand-500 via-brand-600 to-sky-500 text-white rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-brand-500/30 ring-4 ring-brand-500/15">
+        <div
+          class="relative w-16 h-16 text-white rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-xl ring-4"
+          :class="themeStore.isDark
+            ? 'bg-gradient-to-br from-cyan-400 via-indigo-500 to-purple-600 shadow-cyan-500/30 ring-cyan-400/15'
+            : 'bg-gradient-to-br from-sky-500 via-indigo-500 to-violet-600 shadow-indigo-500/30 ring-indigo-500/15'"
+        >
           <Sparkles class="w-7 h-7" />
         </div>
-        <h1 class="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-          AI Studio Proxy
+        <h1 class="text-2xl font-black tracking-tight grad-title">
+          {{ themeStore.isDark ? 'AI STUDIO COMMAND' : 'AI Studio Proxy' }}
         </h1>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-          私人多账号智能网关 · 请输入管理密码解锁
+        <p class="text-xs font-mono text-slate-500 dark:text-slate-400 mt-1.5">
+          {{ themeStore.isDark ? 'OBSIDIAN NIGHT MODE · 请输入管理密码解锁' : 'GLACIER DAY MODE · 私人多账号智能网关' }}
         </p>
       </div>
 
@@ -148,11 +163,11 @@ async function handleLogin() {
               placeholder="输入控制台管理密码"
               autocomplete="current-password"
               autofocus
-              class="w-full pl-10 pr-10 py-3 bg-slate-50/90 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all font-mono"
+              class="w-full pl-10 pr-10 py-3 bg-slate-50/90 dark:bg-slate-950/75 border border-slate-200 dark:border-cyan-500/30 rounded-xl text-sm outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all font-mono"
             >
             <button
               type="button"
-              class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+              class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-cyan-300 transition-colors cursor-pointer"
               @click="showPassword = !showPassword"
             >
               <EyeOff v-if="showPassword" class="w-4 h-4" />
@@ -165,12 +180,12 @@ async function handleLogin() {
           type="submit"
           variant="primary"
           size="lg"
-          class="w-full justify-center text-sm font-semibold"
+          class="w-full justify-center text-sm font-bold"
           :loading="loading"
           :disabled="!inputToken.trim()"
         >
           <ShieldCheck class="w-4 h-4" />
-          <span>安全登录</span>
+          <span>{{ themeStore.isDark ? '解锁指挥舱' : '安全登录' }}</span>
         </Button>
       </form>
     </div>

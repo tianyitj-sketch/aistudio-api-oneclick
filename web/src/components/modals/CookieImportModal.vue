@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
+import { poolApi } from '@/api/pool.ts'
 import { useAccountsStore } from '@/stores/accounts.ts'
 import Modal from '@/components/ui/Modal.vue'
 import Button from '@/components/ui/Button.vue'
@@ -15,6 +16,16 @@ const emit = defineEmits<{
 const accountsStore = useAccountsStore()
 
 const activeTab = ref<'text' | 'file'>('text')
+const isDocker = ref(false)
+
+onMounted(async () => {
+  try {
+    const info = await poolApi.networkInfo()
+    isDocker.value = Boolean(info?.is_docker)
+  } catch {
+    // ignore
+  }
+})
 
 // 文本导入状态
 const cookieInput = ref('')
@@ -214,8 +225,8 @@ async function handleSubmit() {
           </div>
         </div>
 
-        <!-- Alternative: Local File Path on Server -->
-        <div class="space-y-1.5">
+        <!-- Alternative: Local File Path on Server (hidden in Docker/NAS mode) -->
+        <div v-if="!isDocker" class="space-y-1.5">
           <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider flex items-center justify-between">
             <span class="flex items-center gap-1">
               <FolderOpen class="w-3.5 h-3.5 text-gray-500" />

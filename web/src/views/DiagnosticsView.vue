@@ -151,11 +151,55 @@ function errorStatusClass(status: number) {
   return 'bg-slate-100 text-slate-600 border-slate-200'
 }
 
+function extractStatusCode(entry: ActivityEntry): number | null {
+  if (typeof entry.http_status === 'number' && entry.http_status >= 400) {
+    return entry.http_status
+  }
+  const errText = (entry.error || '').trim()
+  if (errText) {
+    const m = errText.match(/\b(4\d{2}|5\d{2})\b/)
+    if (m) return Number(m[1])
+  }
+  return null
+}
+
+function statusReasonLabel(code: number | null): string {
+  switch (code) {
+    case 400:
+      return '400 请求错误'
+    case 401:
+      return '401 登录失效'
+    case 403:
+      return '403 权限/风控'
+    case 404:
+      return '404 不存在'
+    case 408:
+      return '408 超时'
+    case 429:
+      return '429 限流'
+    case 500:
+      return '500 服务异常'
+    case 502:
+      return '502 网关错误'
+    case 503:
+      return '503 上游繁忙'
+    case 504:
+      return '504 上游超时'
+    default:
+      return code ? `错误 ${code}` : '失败'
+  }
+}
+
 function activityStatusOf(entry: ActivityEntry) {
   if (entry.status === 'active') return { label: '进行中', cls: 'bg-sky-50 text-sky-700 border-sky-200' }
   if (entry.status === 'ok') return { label: '成功', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
   if (entry.status === 'aborted') return { label: '中断', cls: 'bg-slate-100 text-slate-600 border-slate-200' }
-  return { label: '失败', cls: 'bg-rose-50 text-rose-700 border-rose-200' }
+  const code = extractStatusCode(entry)
+  const label = statusReasonLabel(code)
+  if (code === 429) {
+    return { label, cls: 'bg-amber-50 text-amber-700 border-amber-200' }
+  }
+  return { label, cls: 'bg-rose-50 text-rose-700 border-rose-200' }
 }
 
 function thinkingBadgeOf(entry: ActivityEntry) {
@@ -267,7 +311,7 @@ usePolling(() => {
       </div>
 
       <span class="text-[11px] text-slate-400 font-mono">
-        持久化日志文件: data/gateway.log · 报错文件: data/errors.jsonl
+        持久化目录: data/gateway.log · data/errors.jsonl（Docker 映射至宿主机 /data）
       </span>
     </div>
 
@@ -457,10 +501,23 @@ usePolling(() => {
                   {{ thinkingBadgeOf(item).label }}
                 </span>
               </td>
-              <td class="px-3 py-2">
-                <span class="rounded border px-1.5 py-0.5 font-semibold" :class="activityStatusOf(item).cls">
-                  {{ activityStatusOf(item).label }}
-                </span>
+              <td class="px-3 py-2 max-w-[260px]">
+                <div class="flex flex-col gap-0.5">
+                  <span
+                    class="inline-flex w-fit items-center rounded border px-1.5 py-0.5 font-semibold whitespace-nowrap"
+                    :class="activityStatusOf(item).cls"
+                    :title="item.error || activityStatusOf(item).label"
+                  >
+                    {{ activityStatusOf(item).label }}
+                  </span>
+                  <span
+                    v-if="item.status !== 'ok' && item.error"
+                    class="text-[10px] text-rose-600 dark:text-rose-300/90 truncate"
+                    :title="item.error"
+                  >
+                    {{ item.error }}
+                  </span>
+                </div>
               </td>
               <td class="px-3 py-2 text-right text-slate-600 whitespace-nowrap">{{ item.prompt_tokens ? item.prompt_tokens.toLocaleString() : '-' }}</td>
               <td class="px-3 py-2 text-right text-slate-600 whitespace-nowrap">{{ item.completion_tokens ? item.completion_tokens.toLocaleString() : '-' }}</td>

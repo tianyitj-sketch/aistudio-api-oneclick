@@ -103,6 +103,19 @@ const activeBaseUrl = computed(() => {
   return domainBase.value
 })
 
+const upstreamProxyTarget = computed(() => {
+  if (
+    isDocker.value &&
+    browserHost.value &&
+    isPrivateOrLocalHost(browserHost.value) &&
+    browserHost.value !== 'localhost' &&
+    browserHost.value !== '127.0.0.1'
+  ) {
+    return browserOrigin.value
+  }
+  return `http://127.0.0.1:${port.value}`
+})
+
 const nginxSnippet = computed(() => `server {
     listen 443 ssl http2;
     server_name ${customDomain.value.trim() || 'api.example.com'};
@@ -112,7 +125,7 @@ const nginxSnippet = computed(() => `server {
 
     # 反代网关（关键：关闭缓冲，确保 SSE 流式输出不卡顿）
     location / {
-        proxy_pass http://127.0.0.1:${port.value};
+        proxy_pass ${upstreamProxyTarget.value};
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -126,13 +139,13 @@ const nginxSnippet = computed(() => `server {
 }`)
 
 const caddySnippet = computed(() => `${customDomain.value.trim() || 'api.example.com'} {
-    reverse_proxy 127.0.0.1:${port.value} {
+    reverse_proxy ${upstreamProxyTarget.value.replace(/^https?:\/\//, '')} {
         flush_interval -1
     }
 }`)
 
-const cloudflaredSnippet = computed(() => `# 无需公网 IP：在本机启动临时或固定 Cloudflare Tunnel
-cloudflared tunnel --url http://127.0.0.1:${port.value}`)
+const cloudflaredSnippet = computed(() => `# 无需公网 IP：将内网服务暴露到临时或固定 Cloudflare Tunnel
+cloudflared tunnel --url ${upstreamProxyTarget.value}`)
 
 const curlSnippet = computed(() => `curl ${activeBaseUrl.value}/v1/chat/completions \\
   -H "Authorization: Bearer 你的API_KEY" \\

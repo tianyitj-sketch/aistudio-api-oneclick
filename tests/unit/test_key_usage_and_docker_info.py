@@ -194,3 +194,82 @@ async def test_docker_network_info_filters_bridge_ip_and_hides_windows_firewall(
         reset_resp = await client.post("/pool/key-usage/reset", json={})
         assert reset_resp.status_code == 200
         assert reset_resp.json()["ok"] is True
+
+
+@pytest.mark.asyncio
+async def test_mihomo_config_and_routes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from aistudio_api.infrastructure.utils import mihomo_client
+
+    monkeypatch.setenv(
+        "AISTUDIO_MIHOMO_CONFIG_FILE", str(tmp_path / "mihomo_config.json")
+    )
+    monkeypatch.setenv("AISTUDIO_PROXY", "http://192.168.5.3:7890")
+
+    app = FastAPI()
+    app.include_router(protected_router)
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://192.168.5.3:8180"
+    ) as client:
+        # Infers LAN Mihomo host from AISTUDIO_PROXY
+        cfg0 = (await client.get("/pool/mihomo/config")).json()
+        assert cfg0["api_url"] == "http://192.168.5.3:9090"
+        assert cfg0["has_secret"] is False
+
+        # Rejects link-local metadata address
+        bad = await client.put(
+            "/pool/mihomo/config",
+            json={"api_url": "http://169.254.169.254:80"},
+        )
+        assert bad.status_code == 400
+
+        # Saves LAN address + secret without returning plaintext secret
+        saved = await client.put(
+            "/pool/mihomo/config",
+            json={"api_url": "http://192.168.5.3:9090", "secret": "my-secret"},
+        )
+        assert saved.status_code == 200
+        body = saved.json()
+        assert body["ok"] is True
+        assert body["has_secret"] is True
+        assert "secret" not in body
+
+        # Mock fetch_proxies and select_proxy
+        async def fake_fetch():
+            return {
+                "ok": True,
+                "api_url": "http://192.168.5.3:9090",
+                "groups": [
+                    {
+                        "name": "Google",
+                        "type": "Selector",
+                        "selectable": True,
+                        "now": "Japan-01",
+                        "all": ["Japan-01", "SG-02"],
+                        "hidden": False,
+                        "icon": "",
+                    }
+                ],
+                "nodes": {
+                    "Japan-01": {"name": "Japan-01", "type": "VLESS", "delay": 112, "alive": True, "udp": True},
+                    "SG-02": {"name": "SG-02", "type": "VLESS", "delay": 88, "alive": True, "udp": True},
+                },
+            }
+
+        async def fake_select(group: str, node: str):
+            return {"ok": True, "group": group, "now": node}
+
+        monkeypatch.setattr(mihomo_client, "fetch_proxies", fake_fetch)
+        monkeypatch.setattr(mihomo_client, "select_proxy", fake_select)
+
+        proxies_resp = await client.get("/pool/mihomo/proxies")
+        assert proxies_resp.status_code == 200
+        assert proxies_resp.json()["groups"][0]["now"] == "Japan-01"
+
+        sel_resp = await client.put(
+            "/pool/mihomo/select", json={"group": "Google", "node": "SG-02"}
+        )
+        assert sel_resp.status_code == 200
+        assert sel_resp.json()["now"] == "SG-02"

@@ -9,6 +9,8 @@ import type {
   ExtensionSyncStatus,
   KeyUsageSnapshotResponse,
   LiveModelsResponse,
+  MihomoConfigResponse,
+  MihomoProxiesResponse,
   ModelCatalogConfig,
   ModelQuotasResponse,
   NetworkInfoResponse,
@@ -240,6 +242,44 @@ export const poolApi = {
     return request<{ ok: boolean; cleared: number }>('/pool/key-usage/reset', {
       method: 'POST',
       body: JSON.stringify({ key: key || null }),
+    })
+  },
+
+  mihomoConfig(): Promise<MihomoConfigResponse> {
+    return request<MihomoConfigResponse>('/pool/mihomo/config')
+  },
+
+  saveMihomoConfig(payload: {
+    api_url: string
+    secret?: string
+    clear_secret?: boolean
+    test_url?: string
+  }): Promise<MihomoConfigResponse & { ok: boolean }> {
+    return request<MihomoConfigResponse & { ok: boolean }>('/pool/mihomo/config', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  mihomoProxies(): Promise<MihomoProxiesResponse> {
+    return request<MihomoProxiesResponse>('/pool/mihomo/proxies')
+  },
+
+  mihomoSelect(group: string, node: string): Promise<{ ok: boolean; group: string; now: string }> {
+    return request<{ ok: boolean; group: string; now: string }>('/pool/mihomo/select', {
+      method: 'PUT',
+      body: JSON.stringify({ group, node }),
+    })
+  },
+
+  mihomoDelay(payload: {
+    group?: string
+    node?: string
+    timeout_ms?: number
+  }): Promise<{ ok: boolean; scope: string; delay?: number | null; delays?: Record<string, number>; error?: string }> {
+    return request('/pool/mihomo/delay', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     })
   },
 }

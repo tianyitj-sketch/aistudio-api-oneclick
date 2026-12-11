@@ -4,6 +4,7 @@ const LoginView = () => import('@/views/LoginView.vue')
 const DashboardView = () => import('@/views/DashboardView.vue')
 const AccountsView = () => import('@/views/AccountsView.vue')
 const CookiesView = () => import('@/views/CookiesView.vue')
+const ProxyView = () => import('@/views/ProxyView.vue')
 const DiagnosticsView = () => import('@/views/DiagnosticsView.vue')
 const SettingsView = () => import('@/views/SettingsView.vue')
 
@@ -31,6 +32,12 @@ const routes: RouteRecordRaw[] = [
     name: 'cookies',
     component: CookiesView,
     meta: { title: 'Cookie 同步与续期' },
+  },
+  {
+    path: '/proxy',
+    name: 'proxy',
+    component: ProxyView,
+    meta: { title: 'Mihomo 代理节点管理' },
   },
   {
     path: '/diagnostics',

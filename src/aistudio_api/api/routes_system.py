@@ -2321,3 +2321,106 @@ async def pool_network_info(request: Request) -> dict[str, object]:
             else ""
         ),
     }
+
+
+@protected_router.get("/pool/mihomo/config")
+async def pool_mihomo_get_config() -> dict[str, object]:
+    """获取当前保存的 Mihomo 控制接口配置（不返回明文 Secret）。"""
+    from aistudio_api.infrastructure.utils import mihomo_client
+
+    cfg = mihomo_client.load_config()
+    return {
+        "api_url": cfg["api_url"],
+        "has_secret": cfg["has_secret"],
+        "test_url": cfg["test_url"],
+        "configured": cfg["configured"],
+    }
+
+
+@protected_router.put("/pool/mihomo/config")
+async def pool_mihomo_save_config(payload: dict[str, object]) -> dict[str, object]:
+    """保存 Mihomo 控制接口地址与可选 Secret 密钥。"""
+    from aistudio_api.infrastructure.utils import mihomo_client
+
+    api_url = str(payload.get("api_url") or "").strip()
+    raw_secret = payload.get("secret")
+    clear_secret = bool(payload.get("clear_secret"))
+    secret: str | None
+    if clear_secret:
+        secret = ""
+    elif isinstance(raw_secret, str) and raw_secret != "":
+        secret = raw_secret
+    else:
+        secret = None
+    test_url = str(payload.get("test_url") or "").strip() or None
+    try:
+        saved = mihomo_client.save_config(
+            api_url=api_url, secret=secret, test_url=test_url
+        )
+    except ValueError as exc:
+        raise HTTPException(400, detail=str(exc)) from exc
+    return {"ok": True, **saved}
+
+
+@protected_router.get("/pool/mihomo/proxies")
+async def pool_mihomo_proxies() -> dict[str, object]:
+    """拉取 Mihomo 所有策略组、当前节点与最近延迟。"""
+    import httpx
+
+    from aistudio_api.infrastructure.utils import mihomo_client
+
+    try:
+        return await mihomo_client.fetch_proxies()
+    except PermissionError as exc:
+        raise HTTPException(401, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, detail=str(exc)) from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            502,
+            detail=f"无法连接 Mihomo 控制接口，请检查地址/端口/防火墙: {exc}",
+        ) from exc
+
+
+@protected_router.put("/pool/mihomo/select")
+async def pool_mihomo_select(payload: dict[str, object]) -> dict[str, object]:
+    """切换指定 Mihomo 策略组的当前节点。"""
+    import httpx
+
+    from aistudio_api.infrastructure.utils import mihomo_client
+
+    group = str(payload.get("group") or "").strip()
+    node = str(payload.get("node") or "").strip()
+    if not group or not node:
+        raise HTTPException(400, detail="group 和 node 不能为空")
+    try:
+        return await mihomo_client.select_proxy(group, node)
+    except PermissionError as exc:
+        raise HTTPException(401, detail=str(exc)) from exc
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(400, detail=str(exc)) from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, detail=f"连接 Mihomo 失败: {exc}") from exc
+
+
+@protected_router.post("/pool/mihomo/delay")
+async def pool_mihomo_delay(payload: dict[str, object]) -> dict[str, object]:
+    """对 Mihomo 单个节点或整个策略组进行实时延迟测速。"""
+    import httpx
+
+    from aistudio_api.infrastructure.utils import mihomo_client
+
+    group = str(payload.get("group") or "").strip() or None
+    node = str(payload.get("node") or "").strip() or None
+    raw_timeout = payload.get("timeout_ms", 5000)
+    timeout_ms = int(raw_timeout) if isinstance(raw_timeout, (int, float, str)) and str(raw_timeout).isdigit() else 5000
+    try:
+        return await mihomo_client.test_delay(
+            group_name=group, node_name=node, timeout_ms=timeout_ms
+        )
+    except PermissionError as exc:
+        raise HTTPException(401, detail=str(exc)) from exc
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(400, detail=str(exc)) from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, detail=f"连接 Mihomo 测速失败: {exc}") from exc
