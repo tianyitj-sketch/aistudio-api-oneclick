@@ -152,9 +152,9 @@ html.dark .rounded-3xl.bg-white {
 }
 
 html.dark .battery-body {
-  background: rgba(9, 14, 28, 0.95);
-  border: 1px solid rgba(56, 189, 248, 0.28);
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.72);
+  background: rgba(30, 41, 59, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65);
 }
 
 .battery-cap {
@@ -171,7 +171,7 @@ html.dark .battery-body {
 }
 
 html.dark .battery-cap {
-  background: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.55);
 }
 
 .battery-fill {
@@ -190,8 +190,8 @@ html.dark .battery-cap {
     90deg,
     transparent 0%,
     transparent calc(10% - 1px),
-    rgba(255, 255, 255, 0.38) calc(10% - 1px),
-    rgba(255, 255, 255, 0.38) 10%
+    rgba(255, 255, 255, 0.42) calc(10% - 1px),
+    rgba(255, 255, 255, 0.42) 10%
   );
 }
 
@@ -200,9 +200,19 @@ html.dark .battery-ticks {
     90deg,
     transparent 0%,
     transparent calc(10% - 1px),
-    rgba(5, 8, 17, 0.5) calc(10% - 1px),
-    rgba(5, 8, 17, 0.5) 10%
+    rgba(2, 6, 23, 0.55) calc(10% - 1px),
+    rgba(2, 6, 23, 0.55) 10%
   );
+}
+
+/* Toast 卡片：纯实底高对比，彻底杜绝夜间穿透 */
+.toast-card {
+  background-color: #ffffff;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+}
+html.dark .toast-card {
+  background-color: #0b1326;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75);
 }
 
 /* 白天 B 电池色系：冰川天蓝→靛蓝 / 杏金→暖珊瑚 / 樱红→深玫瑰 */
@@ -268,26 +278,42 @@ html.dark .bg-white\/80 {
 
 html.dark .bg-slate-50,
 html.dark .bg-gray-50 {
-  background-color: rgba(15, 23, 42, 0.86);
+  background-color: rgba(13, 20, 36, 0.88);
 }
 
 html.dark .bg-slate-50\/90,
+html.dark .bg-slate-50\/75,
 html.dark .bg-slate-50\/70,
 html.dark .bg-slate-50\/60,
 html.dark .bg-slate-50\/50,
+html.dark .bg-slate-50\/40,
 html.dark .bg-gray-50\/80,
-html.dark .bg-gray-50\/70 {
-  background-color: rgba(15, 23, 42, 0.78);
+html.dark .bg-gray-50\/70,
+html.dark .bg-gray-50\/60,
+html.dark .bg-gray-50\/50,
+html.dark .bg-gray-50\/40 {
+  background-color: rgba(11, 17, 32, 0.82);
 }
 
 html.dark .bg-slate-100,
+html.dark .bg-slate-100\/90,
+html.dark .bg-slate-100\/80,
+html.dark .bg-slate-100\/70,
 html.dark .bg-gray-100,
-html.dark .bg-gray-100\/90 {
-  background-color: rgba(30, 41, 59, 0.88);
+html.dark .bg-gray-100\/90,
+html.dark .bg-gray-100\/70,
+html.dark .bg-gray-100\/60 {
+  background-color: rgba(24, 34, 54, 0.9);
 }
 
-html.dark .bg-slate-100\/70 {
-  background-color: rgba(30, 41, 59, 0.72);
+html.dark .bg-slate-200,
+html.dark .bg-slate-200\/80,
+html.dark .bg-slate-200\/70,
+html.dark .bg-slate-200\/60,
+html.dark .bg-gray-200,
+html.dark .bg-gray-200\/80,
+html.dark .bg-gray-200\/60 {
+  background-color: rgba(30, 41, 59, 0.92);
 }
 
 html.dark .hover\:bg-slate-50:hover,
@@ -359,18 +385,22 @@ html.dark .divide-gray-200 > :not(:last-child) {
   border-color: rgba(56, 189, 248, 0.12);
 }
 
-/* 品牌与状态徽标夜间暗底高亮 */
+/* 品牌与状态徽标夜间暗底高亮（覆盖全站 50/100/200 浅色类） */
 html.dark .bg-brand-50,
 html.dark .bg-brand-50\/20,
 html.dark .bg-brand-50\/30,
 html.dark .bg-brand-50\/50,
 html.dark .bg-brand-50\/60,
+html.dark .bg-brand-50\/70,
 html.dark .bg-brand-50\/80,
-html.dark .bg-brand-100 {
+html.dark .bg-brand-100,
+html.dark .bg-brand-100\/80 {
   background-color: rgba(6, 182, 212, 0.14);
 }
 html.dark .hover\:bg-brand-50:hover,
-html.dark .hover\:bg-brand-100:hover {
+html.dark .hover\:bg-brand-50\/50:hover,
+html.dark .hover\:bg-brand-100:hover,
+html.dark .hover\:bg-brand-100\/80:hover {
   background-color: rgba(6, 182, 212, 0.24);
 }
 html.dark .text-brand-600,
@@ -380,88 +410,129 @@ html.dark .text-brand-900 {
   color: #67e8f9;
 }
 html.dark .border-brand-200,
+html.dark .border-brand-200\/60,
 html.dark .border-brand-200\/70,
 html.dark .border-brand-200\/80,
 html.dark .border-brand-300 {
   border-color: rgba(34, 211, 238, 0.34);
 }
 
-html.dark .bg-indigo-50,
-html.dark .bg-indigo-50\/60 {
-  background-color: rgba(139, 92, 246, 0.16);
-}
-html.dark .text-indigo-700,
-html.dark .text-indigo-800 {
-  color: #c4b5fd;
-}
-html.dark .border-indigo-200 {
-  border-color: rgba(167, 139, 250, 0.32);
-}
-
+html.dark .bg-blue-50,
+html.dark .bg-blue-50\/80,
 html.dark .bg-sky-50,
 html.dark .bg-sky-50\/70 {
-  background-color: rgba(14, 165, 233, 0.14);
+  background-color: rgba(14, 165, 233, 0.15);
 }
+html.dark .text-blue-600,
+html.dark .text-blue-700,
+html.dark .text-blue-800,
+html.dark .text-blue-900,
 html.dark .text-sky-600,
 html.dark .text-sky-700,
 html.dark .text-sky-800 {
   color: #7dd3fc;
 }
+html.dark .border-blue-200,
+html.dark .border-blue-200\/60,
 html.dark .border-sky-200,
+html.dark .border-sky-200\/80,
 html.dark .border-sky-300 {
   border-color: rgba(56, 189, 248, 0.32);
 }
 
+html.dark .bg-indigo-50,
+html.dark .bg-indigo-50\/60,
+html.dark .bg-purple-50,
+html.dark .bg-purple-100 {
+  background-color: rgba(139, 92, 246, 0.16);
+}
+html.dark .text-indigo-700,
+html.dark .text-indigo-800,
+html.dark .text-purple-600,
+html.dark .text-purple-700,
+html.dark .text-purple-800 {
+  color: #c4b5fd;
+}
+html.dark .border-indigo-200,
+html.dark .border-purple-100,
+html.dark .border-purple-200,
+html.dark .border-purple-300 {
+  border-color: rgba(167, 139, 250, 0.34);
+}
+
 html.dark .bg-emerald-50,
-html.dark .bg-emerald-50\/50 {
-  background-color: rgba(16, 185, 129, 0.14);
+html.dark .bg-emerald-50\/50,
+html.dark .bg-emerald-50\/70,
+html.dark .bg-emerald-50\/90,
+html.dark .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.16);
 }
 html.dark .hover\:bg-emerald-50:hover,
 html.dark .hover\:bg-emerald-100:hover {
-  background-color: rgba(16, 185, 129, 0.24);
+  background-color: rgba(16, 185, 129, 0.25);
 }
+html.dark .text-emerald-600,
 html.dark .text-emerald-700,
-html.dark .text-emerald-800 {
+html.dark .text-emerald-800,
+html.dark .text-green-700,
+html.dark .text-green-800 {
   color: #6ee7b7;
 }
 html.dark .border-emerald-200,
-html.dark .border-emerald-200\/70 {
-  border-color: rgba(52, 211, 153, 0.3);
+html.dark .border-emerald-200\/60,
+html.dark .border-emerald-200\/70,
+html.dark .border-emerald-300,
+html.dark .border-green-200 {
+  border-color: rgba(52, 211, 153, 0.34);
 }
 
 html.dark .bg-amber-50,
 html.dark .bg-amber-50\/90,
 html.dark .bg-amber-50\/70,
-html.dark .bg-amber-50\/50 {
-  background-color: rgba(245, 158, 11, 0.14);
+html.dark .bg-amber-50\/50,
+html.dark .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.16);
 }
+html.dark .text-amber-600,
 html.dark .text-amber-700,
 html.dark .text-amber-800,
 html.dark .text-amber-900 {
   color: #fcd34d;
 }
 html.dark .border-amber-200,
+html.dark .border-amber-200\/50,
+html.dark .border-amber-200\/60,
 html.dark .border-amber-200\/70,
 html.dark .border-amber-300 {
-  border-color: rgba(251, 191, 36, 0.32);
+  border-color: rgba(251, 191, 36, 0.34);
 }
 
 html.dark .bg-rose-50,
-html.dark .bg-rose-50\/50 {
-  background-color: rgba(244, 63, 94, 0.15);
+html.dark .bg-rose-50\/20,
+html.dark .bg-rose-50\/50,
+html.dark .bg-rose-100,
+html.dark .bg-rose-200 {
+  background-color: rgba(244, 63, 94, 0.17);
 }
-html.dark .hover\:bg-rose-100:hover {
-  background-color: rgba(244, 63, 94, 0.24);
+html.dark .hover\:bg-rose-50:hover,
+html.dark .hover\:bg-rose-100:hover,
+html.dark .hover\:bg-rose-200:hover {
+  background-color: rgba(244, 63, 94, 0.26);
 }
 html.dark .text-rose-600,
 html.dark .text-rose-700,
-html.dark .text-rose-800 {
+html.dark .text-rose-800,
+html.dark .text-red-700,
+html.dark .text-red-800 {
   color: #fda4af;
 }
 html.dark .border-rose-200,
+html.dark .border-rose-200\/60,
+html.dark .border-rose-200\/70,
 html.dark .border-rose-200\/80,
-html.dark .border-rose-200\/70 {
-  border-color: rgba(251, 113, 133, 0.34);
+html.dark .border-rose-300,
+html.dark .border-red-200 {
+  border-color: rgba(251, 113, 133, 0.36);
 }
 
 /* 原生表单控件夜间模式 */

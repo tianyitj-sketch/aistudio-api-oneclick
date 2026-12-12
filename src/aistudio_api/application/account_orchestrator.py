@@ -330,6 +330,34 @@ async def _resolve_active_session_context() -> SessionContext | None:
     return None
 
 
+def _sync_active_attempt_context(
+    model: str | None = None,
+    attempt: int | None = None,
+) -> None:
+    """将当前真实绑定的账号同步写入 attempt_context 与进行中的实时调用记录。"""
+    account_svc = runtime_state.account_service
+    active_acc = account_svc.get_active_account() if account_svc else None
+    if active_acc is None:
+        return
+    from aistudio_api.infrastructure.utils import activity_log
+    from aistudio_api.infrastructure.utils.attempt_context import set_attempt_account
+
+    set_attempt_account(
+        account_id=active_acc.id,
+        email=active_acc.email,
+        auth_user=active_acc.auth_user,
+        tier=getattr(active_acc, "tier", None),
+        model=model,
+        attempt=attempt,
+    )
+    activity_log.update_current_account(
+        account_id=active_acc.id,
+        account_email=active_acc.email,
+        auth_user=active_acc.auth_user,
+        account_tier=getattr(active_acc, "tier", None),
+    )
+
+
 async def ensure_active_account(
     attempt: int, model: str | None = None
 ) -> SessionContext | None:
@@ -341,6 +369,10 @@ async def ensure_active_account(
     current = account_svc.get_active_account() if account_svc else None
     allowed_tiers: set[str] | None = None
 
+    from aistudio_api.infrastructure.account.cookie_parser import (
+        normalize_benefit_tier,
+    )
+
     # 核心拦截：检测目标模型是否为 Paid 模型且当前账号层级不满足要求（含重试期间被并发请求切到 Free 的场景）
     if model:
         from aistudio_api.infrastructure.gateway.model_discovery import model_discovery
@@ -348,10 +380,6 @@ async def ensure_active_account(
         if model_discovery.is_paid_model(model):
             req_tier = model_discovery.get_required_tier(model)
             req_tiers = model_discovery.get_required_tiers(model)
-            from aistudio_api.infrastructure.account.cookie_parser import (
-                normalize_benefit_tier,
-            )
-
             allowed_tiers = (
                 {normalize_benefit_tier(t).lower() for t in req_tiers}
                 if req_tiers
@@ -389,7 +417,37 @@ async def ensure_active_account(
                             "type": "permission_denied",
                         },
                     )
+                _sync_active_attempt_context(model=model, attempt=attempt)
                 return await _resolve_active_session_context()
+            if rotator is not None and current is not None:
+                rotator.remember_paid_account(current.id, current.tier)
+
+    # Free 优先省付费号策略（如 4h / 3.8-flash）：
+    # 若当前激活账号不是 Free，但池子里还有未冷却/未失效的 Free 账号，先记住原付费号，再主动切回 Free 账号消耗。
+    if model and not allowed_tiers and rotator is not None:
+        from aistudio_api.infrastructure.gateway.model_defaults import (
+            should_prefer_free_for_model,
+        )
+
+        if should_prefer_free_for_model(model):
+            cur_tier_norm = normalize_benefit_tier(
+                current.tier if current else None
+            ).lower()
+            if cur_tier_norm != "free" and rotator.has_available_tier(
+                "Free", model=model
+            ):
+                if current is not None:
+                    rotator.remember_paid_account(current.id, current.tier)
+                logger.info(
+                    "模型 %s 命中 Free 优先省付费号策略，当前账号 %s (%s)，主动切回可用 Free 账号",
+                    model,
+                    current.id if current else "none",
+                    cur_tier_norm,
+                )
+                switched = await try_switch_account(model=model)
+                if switched:
+                    _sync_active_attempt_context(model=model, attempt=attempt)
+                    return await _resolve_active_session_context()
 
     if (
         current is not None
@@ -397,12 +455,9 @@ async def ensure_active_account(
         and rotator.is_account_available(current.id, model=model)
     ):
         if _is_session_bound_to_account(current.id):
+            _sync_active_attempt_context(model=model, attempt=attempt)
             return await _resolve_active_session_context()
         async with _get_switch_lock():
-            from aistudio_api.infrastructure.account.cookie_parser import (
-                normalize_benefit_tier,
-            )
-
             # 等锁期间目标可能变化，只为最新且可用的注册表目标同步凭据。
             current = account_svc.get_active_account() if account_svc else None
             if (
@@ -419,6 +474,7 @@ async def ensure_active_account(
                     attempt + 1,
                 )
                 if await _ensure_bound_account(current.id):
+                    _sync_active_attempt_context(model=model, attempt=attempt)
                     return await _resolve_active_session_context()
                 # 当前账号凭据损坏时退出锁，继续尝试健康备用账号。
 
@@ -426,6 +482,7 @@ async def ensure_active_account(
         model=model, failed_account_id=current.id if current else None
     ):
         raise HTTPException(503, detail="No available accounts for this request.")
+    _sync_active_attempt_context(model=model, attempt=attempt)
     return await _resolve_active_session_context()
 
 

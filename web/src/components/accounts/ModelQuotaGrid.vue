@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type { AccountWithStats } from '@/types/accounts.ts'
 import type { ModelDailyDetail } from '@/types/rotation.ts'
 import { formatDate, formatTokenCount } from '@/utils/format.ts'
+import BatteryBar from '@/components/ui/BatteryBar.vue'
 import { Flame, RotateCcw, Brain, Database, Eye, EyeOff, Check } from 'lucide-vue-next'
 
 const props = defineProps<{
@@ -101,31 +102,31 @@ function togglePin(key: string) {
 </script>
 
 <template>
-  <div class="mt-3 pt-3 border-t border-slate-100 space-y-2.5 bg-slate-50/70 p-3.5 rounded-xl">
-    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-700">
+  <div class="mt-3 pt-3 border-t border-slate-200/70 dark:border-cyan-400/15 space-y-2.5 bg-slate-50/80 dark:bg-[#070c18]/90 p-3.5 rounded-xl border">
+    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
       <div class="flex items-center gap-2">
         <span class="flex items-center gap-1.5">
           <Flame class="w-3.5 h-3.5 text-amber-500" />
           <span>今日模型余量明细</span>
         </span>
-        <span class="rounded-full bg-white px-2 py-0.5 text-[10px] font-mono text-slate-500 border border-slate-200/80">
+        <span class="rounded-full bg-white dark:bg-slate-900 px-2 py-0.5 text-[10px] font-mono text-slate-500 dark:text-cyan-300 border border-slate-200/80 dark:border-cyan-400/25">
           {{ modelEntries.length }} 个模型
         </span>
       </div>
 
-      <div class="flex items-center gap-2 font-normal">
+      <div class="flex items-center gap-2 font-normal flex-wrap">
         <button
           v-if="modelEntries.length > 1 && pinnedModel"
           type="button"
-          class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600 hover:border-brand-300 hover:text-brand-700 transition-colors cursor-pointer"
+          class="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:text-slate-300 hover:border-brand-300 hover:text-brand-700 transition-colors cursor-pointer"
           @click="showOtherModels = !showOtherModels"
         >
           <Eye v-if="!showOtherModels" class="w-3 h-3" />
           <EyeOff v-else class="w-3 h-3" />
           <span>{{ showOtherModels ? '仅看焦点模型' : `展开其余 ${hiddenCount} 个模型` }}</span>
         </button>
-        <span class="text-slate-400 font-mono text-[10px]">
-          最后调用: {{ formatDate(account.last_used) }}
+        <span class="text-slate-500 dark:text-slate-400 font-mono text-[10px]">
+          最后调用: {{ formatDate(account.last_used) }} · 历史累计 429: {{ account.rate_limited || 0 }} 次
         </span>
       </div>
     </div>
@@ -162,24 +163,16 @@ function togglePin(key: string) {
           </span>
         </div>
 
-        <!-- 余量进度条（剩余占比） -->
+        <!-- 余量进度条（同款电池形态动态渐变能量条） -->
         <div class="flex-1 min-w-0 space-y-1">
-          <div class="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
-            <div
-              class="h-full rounded-full transition-all duration-300"
-              :class="[
-                item.cooldown > 0 || item.remainPct <= 0
-                  ? 'bg-rose-400'
-                  : item.remainPct <= 25
-                    ? 'bg-amber-400'
-                    : 'bg-emerald-500',
-              ]"
-              :style="{ width: `${item.cooldown > 0 ? 0 : Math.max(4, Math.round(item.remainPct))}%` }"
-            />
-          </div>
+          <BatteryBar
+            size="sm"
+            :percent="item.cooldown > 0 ? Math.max(12, Math.round(item.remainPct)) : Math.max(4, Math.round(item.remainPct))"
+            :force-low="item.cooldown > 0 || item.remainPct <= 20"
+          />
           <div
             v-if="item.detail && (item.detail.configured_token_quota || item.detail.reasoning_tokens > 0 || item.detail.cached_tokens > 0)"
-            class="flex items-center gap-2 flex-wrap font-mono text-[10px] text-slate-400"
+            class="flex items-center gap-2 flex-wrap font-mono text-[10px] text-slate-500 dark:text-slate-400"
           >
             <span v-if="item.detail.configured_token_quota">
               Token {{ formatTokenCount(item.detail.total_tokens) }} / {{ formatTokenCount(item.detail.configured_token_quota) }}

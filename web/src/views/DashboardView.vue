@@ -803,8 +803,8 @@ usePolling(loadData, 15000)
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="搜索模型（如 3.8 / flash / pro / argon）"
-            class="w-64 rounded-xl border border-slate-200 bg-white pl-8 pr-3 py-1.5 text-xs font-mono outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+            placeholder="搜索模型（如 2.5 / flash / pro）"
+            class="w-72 rounded-xl border border-slate-200 bg-white pl-8 pr-3 py-1.5 text-xs font-mono outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
           >
         </div>
 
@@ -872,9 +872,12 @@ usePolling(loadData, 15000)
             >
               {{ card.id }}
             </button>
-            <div class="text-[11px] text-slate-400 truncate mt-0.5 flex items-center gap-1.5">
-              <span class="truncate">{{ card.displayName }}</span>
-              <span v-if="card.category_label" class="shrink-0 rounded bg-slate-100 dark:bg-slate-800 px-1 py-0.5 text-[10px] text-slate-500 dark:text-slate-300">
+            <div class="text-[11px] text-slate-400 mt-0.5 space-y-1">
+              <div class="truncate" :title="card.displayName">{{ card.displayName }}</div>
+              <span
+                v-if="card.category_label"
+                class="inline-block rounded bg-slate-100 dark:bg-slate-800/90 px-1.5 py-0.5 text-[10px] text-slate-500 dark:text-slate-300"
+              >
                 {{ card.category_label }}
               </span>
             </div>

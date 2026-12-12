@@ -407,7 +407,7 @@ onMounted(async () => {
               </span>
               <button
                 type="button"
-                class="text-[11px] text-slate-500 hover:text-brand-600 px-1.5 py-0.5 rounded hover:bg-slate-200/60 dark:hover:bg-slate-700/70 transition-colors cursor-pointer"
+                class="text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:text-brand-600 dark:hover:text-cyan-300 px-2 py-0.5 rounded-md hover:bg-slate-200/60 dark:hover:bg-slate-700/70 transition-colors cursor-pointer"
                 :disabled="testingNode === node.name"
                 @click.stop="handleTestSingleNode(node.name)"
               >

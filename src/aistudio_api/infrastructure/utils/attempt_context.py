@@ -19,6 +19,7 @@ def set_attempt_account(
     account_id: str | None,
     email: str | None = None,
     auth_user: str | None = None,
+    tier: str | None = None,
     model: str | None = None,
     attempt: int | None = None,
 ) -> None:
@@ -31,6 +32,7 @@ def set_attempt_account(
             "account_id": account_id,
             "account_email": email,
             "auth_user": auth_user,
+            "account_tier": tier,
             "model": model,
             "attempt": attempt,
         }

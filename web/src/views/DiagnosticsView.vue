@@ -249,6 +249,20 @@ async function copyError(item: ErrorRecord) {
   }
 }
 
+function activityTierClass(tier?: string | null): string {
+  const t = (tier || '').trim()
+  if (t.startsWith('Ultra')) {
+    return 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-500/18 dark:text-purple-300 dark:border-purple-400/35'
+  }
+  if (t === 'Pro') {
+    return 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400/35'
+  }
+  if (t === 'Plus') {
+    return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/35'
+  }
+  return 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+}
+
 async function copyLogsText() {
   const txt = filteredLogs.value
     .map((l) => `${l.time} [${l.level}] [${l.logger}] ${l.message}`)
@@ -402,17 +416,17 @@ usePolling(() => {
         >
           <button
             type="button"
-            class="w-full px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-left text-xs hover:bg-slate-50 cursor-pointer"
+            class="w-full px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-left text-xs hover:bg-slate-50 dark:hover:bg-slate-800/70 cursor-pointer"
             @click="errorOpen = errorOpen === err.id ? null : err.id"
           >
             <span class="rounded border px-1.5 py-0.5 font-mono font-semibold" :class="errorStatusClass(err.status)">
               HTTP {{ err.status }}
             </span>
-            <span class="font-mono text-slate-400">{{ err.time }}</span>
-            <span class="font-mono text-slate-700 font-medium">{{ err.model || err.path }}</span>
-            <span class="flex-1 truncate text-slate-700">{{ err.message }}</span>
+            <span class="font-mono text-slate-500 dark:text-slate-300">{{ err.time }}</span>
+            <span class="font-mono text-slate-800 dark:text-cyan-200 font-semibold">{{ err.model || err.path }}</span>
+            <span class="flex-1 truncate text-slate-700 dark:text-slate-200">{{ err.message }}</span>
             <ChevronDown
-              class="w-4 h-4 text-slate-400 transition-transform"
+              class="w-4 h-4 text-slate-500 dark:text-slate-300 transition-transform"
               :class="{ 'rotate-180': errorOpen === err.id }"
             />
           </button>
@@ -473,35 +487,56 @@ usePolling(() => {
         <table class="w-full text-left text-xs">
           <thead class="bg-slate-50 text-slate-500 border-b border-slate-100">
             <tr>
-              <th class="px-3 py-2 font-medium">时间</th>
-              <th class="px-3 py-2 font-medium">调用方 (Key)</th>
-              <th class="px-3 py-2 font-medium">模型</th>
-              <th class="px-3 py-2 font-medium">协议</th>
-              <th class="px-3 py-2 font-medium">思考强度</th>
-              <th class="px-3 py-2 font-medium">结果</th>
-              <th class="px-3 py-2 font-medium text-right">上行 Token</th>
-              <th class="px-3 py-2 font-medium text-right">下行 Token</th>
-              <th class="px-3 py-2 font-medium text-right">总 Token</th>
-              <th class="px-3 py-2 font-medium text-right">耗时</th>
-              <th class="px-3 py-2 font-medium">账号</th>
+              <th class="px-2.5 py-2 font-medium whitespace-nowrap">时间</th>
+              <th class="px-2.5 py-2 font-medium whitespace-nowrap">调用方</th>
+              <th class="px-2.5 py-2 font-medium whitespace-nowrap">模型</th>
+              <th class="px-2.5 py-2 font-medium whitespace-nowrap">命中账号</th>
+              <th class="px-2.5 py-2 font-medium whitespace-nowrap">协议</th>
+              <th class="px-2.5 py-2 font-medium whitespace-nowrap">思考</th>
+              <th class="px-2.5 py-2 font-medium whitespace-nowrap">结果</th>
+              <th class="px-2.5 py-2 font-medium text-right whitespace-nowrap">Token (进/出)</th>
+              <th class="px-2.5 py-2 font-medium text-right whitespace-nowrap">耗时</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100 font-mono text-[11px]">
             <tr v-for="item in filteredActivity" :key="item.id" class="hover:bg-slate-50/70">
-              <td class="px-3 py-2 text-slate-400 whitespace-nowrap">{{ item.time }}</td>
-              <td class="px-3 py-2 whitespace-nowrap font-sans">
+              <td class="px-2.5 py-2 text-slate-400 whitespace-nowrap">{{ item.time }}</td>
+              <td class="px-2.5 py-2 whitespace-nowrap font-sans">
                 <span class="inline-flex items-center rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[11px] font-semibold text-indigo-700">
                   {{ item.api_key_name || '-' }}
                 </span>
               </td>
-              <td class="px-3 py-2 text-slate-800 max-w-[220px] truncate">{{ (item.model || '-').replace(/^models\//, '') }}</td>
-              <td class="px-3 py-2 text-slate-500">{{ item.protocol }} · {{ item.mode }}</td>
-              <td class="px-3 py-2 whitespace-nowrap">
+              <td class="px-2.5 py-2 text-slate-800 max-w-[180px] truncate" :title="(item.model || '-').replace(/^models\//, '')">{{ (item.model || '-').replace(/^models\//, '') }}</td>
+              <td class="px-2.5 py-2 text-slate-600 dark:text-slate-300 max-w-[230px]">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span
+                    v-if="item.auth_user !== null && item.auth_user !== undefined && String(item.auth_user) !== ''"
+                    class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200 dark:bg-cyan-500/15 dark:text-cyan-300 dark:border-cyan-400/30"
+                  >
+                    u/{{ item.auth_user }}
+                  </span>
+                  <span
+                    v-if="item.account_tier"
+                    class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold border"
+                    :class="activityTierClass(item.account_tier)"
+                  >
+                    {{ item.account_tier }}
+                  </span>
+                  <span
+                    class="truncate"
+                    :title="item.account_email || item.account_id || '-'"
+                  >
+                    {{ item.account_email || item.account_id || '-' }}
+                  </span>
+                </div>
+              </td>
+              <td class="px-2.5 py-2 text-slate-500 whitespace-nowrap">{{ item.protocol }} · {{ item.mode }}</td>
+              <td class="px-2.5 py-2 whitespace-nowrap">
                 <span class="rounded border px-1.5 py-0.5 font-semibold" :class="thinkingBadgeOf(item).cls">
                   {{ thinkingBadgeOf(item).label }}
                 </span>
               </td>
-              <td class="px-3 py-2 max-w-[260px]">
+              <td class="px-2.5 py-2 max-w-[200px]">
                 <div class="flex flex-col gap-0.5">
                   <span
                     class="inline-flex w-fit items-center rounded border px-1.5 py-0.5 font-semibold whitespace-nowrap"
@@ -519,11 +554,18 @@ usePolling(() => {
                   </span>
                 </div>
               </td>
-              <td class="px-3 py-2 text-right text-slate-600 whitespace-nowrap">{{ item.prompt_tokens ? item.prompt_tokens.toLocaleString() : '-' }}</td>
-              <td class="px-3 py-2 text-right text-slate-600 whitespace-nowrap">{{ item.completion_tokens ? item.completion_tokens.toLocaleString() : '-' }}</td>
-              <td class="px-3 py-2 text-right text-slate-500 whitespace-nowrap">{{ item.total_tokens ? item.total_tokens.toLocaleString() : '-' }}</td>
-              <td class="px-3 py-2 text-right text-slate-500">{{ fmtMs(item.duration_ms) }}</td>
-              <td class="px-3 py-2 text-slate-600 truncate max-w-[180px]">{{ item.account_email || item.account_id || '-' }}</td>
+              <td
+                class="px-2.5 py-2 text-right text-slate-600 dark:text-slate-300 whitespace-nowrap"
+                :title="`上行: ${(item.prompt_tokens || 0).toLocaleString()} · 下行: ${(item.completion_tokens || 0).toLocaleString()} · 总计: ${(item.total_tokens || 0).toLocaleString()}`"
+              >
+                <template v-if="item.total_tokens || item.prompt_tokens || item.completion_tokens">
+                  <span>{{ (item.prompt_tokens || 0).toLocaleString() }}</span>
+                  <span class="text-slate-400 mx-0.5">/</span>
+                  <span>{{ (item.completion_tokens || 0).toLocaleString() }}</span>
+                </template>
+                <template v-else>-</template>
+              </td>
+              <td class="px-2.5 py-2 text-right text-slate-500 whitespace-nowrap">{{ fmtMs(item.duration_ms) }}</td>
             </tr>
           </tbody>
         </table>

@@ -318,11 +318,13 @@ async def generate_complete(
         account_id=acc.get("account_id"),
         account_email=acc.get("account_email"),
         auth_user=acc.get("auth_user"),
+        account_tier=acc.get("account_tier"),
     )
     activity_finished = False
     try:
         resp = await _generate_inner(model_path, req, client, flags)
         usage = getattr(resp, "usageMetadata", None)
+        final_acc = current_attempt_account() or acc
         activity_finished = True
         activity_log.finish(
             entry_id,
@@ -332,18 +334,24 @@ async def generate_complete(
             completion_tokens=getattr(usage, "candidatesTokenCount", 0) if usage else 0,
             total_tokens=getattr(usage, "totalTokenCount", 0) if usage else 0,
             model=getattr(resp, "modelVersion", None) or model_path,
-            account_id=acc.get("account_id"),
-            account_email=acc.get("account_email"),
-            auth_user=acc.get("auth_user"),
+            account_id=final_acc.get("account_id"),
+            account_email=final_acc.get("account_email"),
+            auth_user=final_acc.get("auth_user"),
+            account_tier=final_acc.get("account_tier"),
         )
         return resp
     except Exception as exc:
+        final_acc = current_attempt_account() or acc
         activity_finished = True
         activity_log.finish(
             entry_id,
             status="error",
             error=f"{type(exc).__name__}: {exc}",
             http_status=getattr(exc, "status", None),
+            account_id=final_acc.get("account_id"),
+            account_email=final_acc.get("account_email"),
+            auth_user=final_acc.get("auth_user"),
+            account_tier=final_acc.get("account_tier"),
         )
         raise
     finally:
@@ -357,6 +365,7 @@ async def generate_complete(
                 account_id=end_acc.get("account_id"),
                 account_email=end_acc.get("account_email"),
                 auth_user=end_acc.get("auth_user"),
+                account_tier=end_acc.get("account_tier"),
             )
 
 
@@ -889,6 +898,11 @@ async def handle_attempt_exception(
             getattr(active_acc, "auth_user", None)
             if active_acc is not None
             else (request_ctx.auth_user if request_ctx is not None else None)
+        ),
+        tier=(
+            getattr(active_acc, "tier", None)
+            if active_acc is not None
+            else (request_ctx.tier if request_ctx is not None else None)
         ),
         model=target_model,
         attempt=attempt,
@@ -1562,6 +1576,7 @@ async def handle_gemini_generate_content(
         account_id=_entry_acc.id if _entry_acc else None,
         email=_entry_acc.email if _entry_acc else None,
         auth_user=_entry_acc.auth_user if _entry_acc else None,
+        tier=getattr(_entry_acc, "tier", None) if _entry_acc else None,
         model=effective_flags.model_hint or model_path,
     )
     resolved_path = await resolve_model_path(
@@ -1795,6 +1810,7 @@ def _build_gemini_fake_stream(
             account_id=_fake_acc.get("account_id"),
             account_email=_fake_acc.get("account_email"),
             auth_user=_fake_acc.get("auth_user"),
+            account_tier=_fake_acc.get("account_tier"),
         )
         activity_finished = False
         try:
@@ -1921,6 +1937,7 @@ def _build_gemini_fake_stream(
                 final_payload["modelVersion"] = target_model
             if response_id:
                 final_payload["responseId"] = response_id
+            final_fake_acc = current_attempt_account() or _fake_acc
             activity_finished = True
             activity_log.finish(
                 _fake_id,
@@ -1936,15 +1953,17 @@ def _build_gemini_fake_stream(
                 if resp.usageMetadata
                 else 0,
                 model=target_model,
-                account_id=_fake_acc.get("account_id"),
-                account_email=_fake_acc.get("account_email"),
-                auth_user=_fake_acc.get("auth_user"),
+                account_id=final_fake_acc.get("account_id"),
+                account_email=final_fake_acc.get("account_email"),
+                auth_user=final_fake_acc.get("auth_user"),
+                account_tier=final_fake_acc.get("account_tier"),
             )
             yield "data: " + json.dumps(final_payload, ensure_ascii=False) + "\n\n"
         except Exception as exc:
             from aistudio_api.infrastructure.utils.error_log import record_error
 
             logger.warning("假流式(Gemini)生成失败: %s", exc)
+            err_fake_acc = current_attempt_account() or _fake_acc
             activity_finished = True
             activity_log.finish(
                 _fake_id,
@@ -1952,6 +1971,10 @@ def _build_gemini_fake_stream(
                 http_status=getattr(exc, "status", None),
                 error=f"{type(exc).__name__}: {exc}",
                 model=model_path,
+                account_id=err_fake_acc.get("account_id"),
+                account_email=err_fake_acc.get("account_email"),
+                auth_user=err_fake_acc.get("auth_user"),
+                account_tier=err_fake_acc.get("account_tier"),
             )
             record_error(path=f"/v1beta/models/{model_path}:streamGenerateContent", method="POST", status=502, message=str(exc), code="fake_stream_error", model=model_path, exc=exc, source="gemini_fake_stream")
             yield format_sse_error(exc)
@@ -1966,6 +1989,7 @@ def _build_gemini_fake_stream(
                     account_id=end_acc.get("account_id"),
                     account_email=end_acc.get("account_email"),
                     auth_user=end_acc.get("auth_user"),
+                    account_tier=end_acc.get("account_tier"),
                 )
 
     return _RequestStreamingResponse(
@@ -1999,6 +2023,7 @@ def _build_gemini_streaming_response(
             account_id=_act_acc.get("account_id"),
             account_email=_act_acc.get("account_email"),
             auth_user=_act_acc.get("auth_user"),
+            account_tier=_act_acc.get("account_tier"),
         )
         _act_usage: dict[str, object] = {}
         _act_status = "ok"
@@ -2326,6 +2351,8 @@ def _build_gemini_streaming_response(
                 pt,
                 ct,
             )
+            end_ok_meta, end_ok_id = _request_account(request_ctx)
+            end_ok_ctx = current_attempt_account() or _act_acc
             activity_finished = True
             activity_log.finish(
                 _act_id,
@@ -2341,9 +2368,15 @@ def _build_gemini_streaming_response(
                 if final_usage
                 else 0,
                 model=target_model,
-                account_id=_act_acc.get("account_id"),
-                account_email=_act_acc.get("account_email"),
-                auth_user=_act_acc.get("auth_user"),
+                account_id=end_ok_id or end_ok_ctx.get("account_id"),
+                account_email=getattr(end_ok_meta, "email", None)
+                or end_ok_ctx.get("account_email"),
+                auth_user=getattr(end_ok_meta, "auth_user", None)
+                or (request_ctx.auth_user if request_ctx is not None else None)
+                or end_ok_ctx.get("auth_user"),
+                account_tier=getattr(end_ok_meta, "tier", None)
+                or (request_ctx.tier if request_ctx is not None else None)
+                or end_ok_ctx.get("account_tier"),
             )
             yield format_sse_usage(
                 final_usage,
@@ -2355,6 +2388,8 @@ def _build_gemini_streaming_response(
             from aistudio_api.infrastructure.utils.error_log import record_error
 
             logger.warning("流式生成异常: model=%s, error=%s", model_path, exc)
+            end_err_meta, end_err_id = _request_account(request_ctx)
+            end_err_ctx = current_attempt_account() or _act_acc
             activity_finished = True
             activity_log.finish(
                 _act_id,
@@ -2362,6 +2397,15 @@ def _build_gemini_streaming_response(
                 http_status=getattr(exc, "status", None),
                 error=f"{type(exc).__name__}: {exc}",
                 model=model_path,
+                account_id=end_err_id or end_err_ctx.get("account_id"),
+                account_email=getattr(end_err_meta, "email", None)
+                or end_err_ctx.get("account_email"),
+                auth_user=getattr(end_err_meta, "auth_user", None)
+                or (request_ctx.auth_user if request_ctx is not None else None)
+                or end_err_ctx.get("auth_user"),
+                account_tier=getattr(end_err_meta, "tier", None)
+                or (request_ctx.tier if request_ctx is not None else None)
+                or end_err_ctx.get("account_tier"),
             )
             record_error(path=f"/v1beta/models/{model_path}:streamGenerateContent", method="POST", status=502, message=str(exc), code="stream_error", model=model_path, exc=exc, source="gemini_stream")
             yield format_sse_error(exc)
@@ -2378,7 +2422,11 @@ def _build_gemini_streaming_response(
                     account_email=getattr(end_acc_meta, "email", None)
                     or end_ctx.get("account_email"),
                     auth_user=getattr(end_acc_meta, "auth_user", None)
+                    or (request_ctx.auth_user if request_ctx is not None else None)
                     or end_ctx.get("auth_user"),
+                    account_tier=getattr(end_acc_meta, "tier", None)
+                    or (request_ctx.tier if request_ctx is not None else None)
+                    or end_ctx.get("account_tier"),
                 )
 
     return _RequestStreamingResponse(

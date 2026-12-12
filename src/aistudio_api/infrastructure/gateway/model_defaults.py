@@ -379,6 +379,11 @@ def _default_config() -> dict[str, object]:
             "stickiness_bonus": 400.0,
             "stickiness_threshold": 0.8,
             "drip_penalty": 500.0,
+            # Free 优先省付费号策略：off=关闭 | hydrogen_flash=仅 4h 与 3.8 Flash 优先耗尽 Free | all_free=全部非付费模型优先耗尽 Free
+            "prefer_free_mode": "hydrogen_flash",
+            "prefer_free_models": ["hydrogen", "3.8-flash"],
+            # 付费模型（4a/4n 等）在穿插 Free 模型后记住上次活跃付费号，减少多付费号之间来回切换
+            "remember_paid_account": True,
             "tier_weights": {
                 "Free": 0.0,
                 "Plus": 0.5,
@@ -1177,6 +1182,22 @@ def validate_config_sections(parsed: dict[str, object]) -> None:
             ):
                 if nk in net and not _is_nonneg_num(net[nk]):
                     raise ValueError(f"rotator.network.{nk} 必须是非负数字")
+        if "prefer_free_mode" in rot and rot["prefer_free_mode"] is not None:
+            pfm = str(rot["prefer_free_mode"]).strip().lower()
+            if pfm not in ("off", "hydrogen_flash", "all_free"):
+                raise ValueError(
+                    "rotator.prefer_free_mode 必须是 off / hydrogen_flash / all_free 之一"
+                )
+        if "prefer_free_models" in rot and rot["prefer_free_models"] is not None:
+            pf_models = rot["prefer_free_models"]
+            if not isinstance(pf_models, list) or not all(
+                isinstance(x, str) and x.strip() for x in pf_models
+            ):
+                raise ValueError("rotator.prefer_free_models 必须是非空字符串列表")
+        if "remember_paid_account" in rot and not isinstance(
+            rot["remember_paid_account"], bool
+        ):
+            raise ValueError("rotator.remember_paid_account 必须是布尔值")
 
     if "model_aliases" in parsed and parsed["model_aliases"] is not None:
         ma = parsed["model_aliases"]
@@ -1306,6 +1327,72 @@ def get_configured_rotator_settings(
     if isinstance(def_rotator, dict):
         return def_rotator
     return {}
+
+
+def get_configured_prefer_free_policy(
+    config_path: str | os.PathLike[str] | None = None,
+) -> dict[str, object]:
+    """读取 Free 优先省付费号调度策略（prefer_free_mode / prefer_free_models / remember_paid_account）。"""
+    defaults_models = ["hydrogen", "3.8-flash"]
+    raw_rotator = get_configured_rotator_settings(config_path)
+    mode_raw = raw_rotator.get("prefer_free_mode") if isinstance(raw_rotator, dict) else None
+    mode = str(mode_raw).strip().lower() if mode_raw is not None else "hydrogen_flash"
+    if mode not in ("off", "hydrogen_flash", "all_free"):
+        mode = "hydrogen_flash"
+
+    raw_models = (
+        raw_rotator.get("prefer_free_models") if isinstance(raw_rotator, dict) else None
+    )
+    if isinstance(raw_models, list):
+        models = [str(x).strip().lower() for x in raw_models if str(x).strip()]
+    else:
+        models = list(defaults_models)
+    if not models:
+        models = list(defaults_models)
+
+    raw_remember = (
+        raw_rotator.get("remember_paid_account") if isinstance(raw_rotator, dict) else None
+    )
+    remember_paid = True if raw_remember is None else bool(raw_remember)
+    return {
+        "prefer_free_mode": mode,
+        "prefer_free_models": models,
+        "remember_paid_account": remember_paid,
+    }
+
+
+def should_prefer_free_for_model(
+    model: str | None,
+    config_path: str | os.PathLike[str] | None = None,
+) -> bool:
+    """判定目标模型是否应严格优先消耗 Free 账号（所有 Free 冷却/耗尽后再无缝回退到 Plus/Pro/Ultra）。"""
+    if not model:
+        return False
+    policy = get_configured_prefer_free_policy(config_path)
+    mode = str(policy["prefer_free_mode"])
+    if mode == "off":
+        return False
+
+    # 付费专属模型（如 4a/argon、4n/neon、carbon、3.1-pro 等）绝不降级到 Free
+    try:
+        from aistudio_api.infrastructure.gateway.model_discovery import model_discovery
+
+        if model_discovery.is_paid_model(model):
+            return False
+    except Exception:
+        pass
+
+    if mode == "all_free":
+        return True
+
+    clean = str(model).strip().lower().removeprefix("models/")
+    keywords = policy.get("prefer_free_models")
+    if isinstance(keywords, list):
+        for kw in keywords:
+            token = str(kw).strip().lower()
+            if token and token in clean:
+                return True
+    return False
 
 
 def get_configured_quota_reset(

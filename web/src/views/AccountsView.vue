@@ -6,6 +6,7 @@ import { useSystemStore } from '@/stores/system.ts'
 import { useToastStore } from '@/stores/toast.ts'
 import { usePolling } from '@/composables/usePolling.ts'
 import type { AccountWithStats } from '@/types/accounts.ts'
+import type { PreferFreeMode } from '@/types/pool.ts'
 import Button from '@/components/ui/Button.vue'
 import AccountTable from '@/components/accounts/AccountTable.vue'
 import CookieImportModal from '@/components/modals/CookieImportModal.vue'
@@ -19,6 +20,8 @@ import {
   Trash2,
   Folder,
   Check,
+  Sparkles,
+  BookmarkCheck,
 } from 'lucide-vue-next'
 const accountsStore = useAccountsStore()
 const systemStore = useSystemStore()
@@ -33,6 +36,64 @@ const snapshotName = ref('')
 const snapshotDesc = ref('')
 const selectedGroup = ref<string>('ALL')
 
+const preferFreeMode = ref<PreferFreeMode>('hydrogen_flash')
+const rememberPaidAccount = ref<boolean>(true)
+const savingPreferFree = ref<boolean>(false)
+
+const enabledFreeCount = computed(() =>
+  accountsStore.accounts.filter((a) => a.enabled !== false && (a.tier || 'Free').toLowerCase() === 'free').length,
+)
+const enabledPaidCount = computed(() =>
+  accountsStore.accounts.filter((a) => {
+    const t = (a.tier || 'Free').toLowerCase()
+    return a.enabled !== false && (t === 'pro' || t === 'ultra' || t === 'ultra_20x')
+  }).length,
+)
+
+async function loadPreferFreePolicy() {
+  try {
+    const res = await poolApi.preferFreePolicy()
+    preferFreeMode.value = res.prefer_free_mode || 'hydrogen_flash'
+    rememberPaidAccount.value = res.remember_paid_account !== false
+  } catch {
+    // ignore
+  }
+}
+
+async function handleSetPreferFreeMode(mode: PreferFreeMode) {
+  if (savingPreferFree.value || preferFreeMode.value === mode) return
+  savingPreferFree.value = true
+  try {
+    const res = await poolApi.updatePreferFreePolicy({ prefer_free_mode: mode })
+    preferFreeMode.value = res.prefer_free_mode
+    const labelMap: Record<PreferFreeMode, string> = {
+      off: '已关闭 Free 优先调度（恢复默认黏着）',
+      hydrogen_flash: '已开启：4h + 3.8 Flash 优先耗尽 Free 号',
+      all_free: '已开启：全部非付费模型优先耗尽 Free 号',
+    }
+    toast.success(labelMap[mode])
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '更新 Free 优先策略失败')
+  } finally {
+    savingPreferFree.value = false
+  }
+}
+
+async function handleToggleRememberPaid() {
+  if (savingPreferFree.value) return
+  const nextVal = !rememberPaidAccount.value
+  savingPreferFree.value = true
+  try {
+    const res = await poolApi.updatePreferFreePolicy({ remember_paid_account: nextVal })
+    rememberPaidAccount.value = res.remember_paid_account
+    toast.success(nextVal ? '已开启：4a/4n 等付费模型自动切回上次付费号' : '已关闭付费号黏着记忆')
+  } catch (err) {
+    toast.error(err instanceof Error ? err.message : '更新付费号记忆开关失败')
+  } finally {
+    savingPreferFree.value = false
+  }
+}
+
 async function loadData() {
   await Promise.all([
     accountsStore.fetchAll(),
@@ -41,7 +102,10 @@ async function loadData() {
   ])
 }
 
-onMounted(loadData)
+onMounted(() => {
+  void loadData()
+  void loadPreferFreePolicy()
+})
 usePolling(loadData, 8000)
 
 const allGroups = computed(() => {
@@ -123,8 +187,8 @@ async function handleImportAllFromBrowser() {
     <!-- Top Action Bar -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div class="flex items-center gap-3">
-        <h2 class="text-xl font-bold text-gray-900 tracking-tight">
-          账号管理
+        <h2 class="text-xl sm:text-2xl font-black tracking-tight grad-title">
+          账号与号池管理
         </h2>
       </div>
 
@@ -173,8 +237,108 @@ async function handleImportAllFromBrowser() {
       </div>
     </div>
 
+    <!-- Free-First Priority Scheduling Ribbon -->
+    <div class="bg-white dark:bg-[#0d1527]/90 border border-slate-200/80 dark:border-cyan-400/20 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-2.5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex items-start sm:items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-xl shrink-0 flex items-center justify-center bg-gradient-to-br from-sky-500 to-indigo-600 dark:from-cyan-500 dark:to-indigo-600 text-white shadow-xs">
+            <Sparkles class="w-4 h-4" />
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                Free 优先省付费号调度
+              </span>
+              <span
+                class="px-2 py-0.5 rounded-full text-[10px] font-semibold border"
+                :class="preferFreeMode === 'off'
+                  ? 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
+                  : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/18 dark:text-emerald-300 dark:border-emerald-400/40'"
+              >
+                {{
+                  preferFreeMode === 'off'
+                    ? '已关闭'
+                    : preferFreeMode === 'hydrogen_flash'
+                      ? '4h + 3.8 Flash 生效中'
+                      : '全部 Free 模型生效中'
+                }}
+              </span>
+              <span class="text-[11px] font-mono text-slate-500 dark:text-cyan-200/80">
+                当前可用池：Free {{ enabledFreeCount }} 个 · 付费 {{ enabledPaidCount }} 个
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+              <template v-if="preferFreeMode === 'hydrogen_flash'">
+                收到 4h（hydrogen）与 3.8 Flash 请求时，无论当前激活哪个号，都会先切到 Free 号用到全部 429 冷却，再无缝切 Plus / Pro / Ultra 兜底。
+              </template>
+              <template v-else-if="preferFreeMode === 'all_free'">
+                所有 Free 可调用的非付费模型都将优先耗尽全部 Free 号，全部冷却后自动切付费号兜底；4a / 4n 等付费专属模型仍直走 Pro / Ultra。
+              </template>
+              <template v-else>
+                当前按默认黏着/权重调度（若激活着付费号，4h / 3.8 Flash 会继续消耗该付费号直到触发 429）。
+              </template>
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 flex-wrap shrink-0">
+          <!-- 3-Mode Segmented Control -->
+          <div class="inline-flex items-center bg-slate-100 dark:bg-slate-950/90 border border-slate-200/80 dark:border-slate-800 p-0.5 rounded-xl text-xs font-semibold">
+            <button
+              type="button"
+              :disabled="savingPreferFree"
+              class="px-2.5 py-1 rounded-lg transition-all cursor-pointer disabled:opacity-50"
+              :class="preferFreeMode === 'off'
+                ? 'bg-white text-slate-800 dark:bg-slate-800 dark:text-white shadow-2xs'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'"
+              @click="handleSetPreferFreeMode('off')"
+            >
+              关闭
+            </button>
+            <button
+              type="button"
+              :disabled="savingPreferFree"
+              class="px-2.5 py-1 rounded-lg transition-all cursor-pointer disabled:opacity-50"
+              :class="preferFreeMode === 'hydrogen_flash'
+                ? 'bg-white text-indigo-700 dark:bg-cyan-500/22 dark:text-cyan-200 dark:border dark:border-cyan-400/35 shadow-2xs'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'"
+              @click="handleSetPreferFreeMode('hydrogen_flash')"
+            >
+              4h + 3.8 Flash
+            </button>
+            <button
+              type="button"
+              :disabled="savingPreferFree"
+              class="px-2.5 py-1 rounded-lg transition-all cursor-pointer disabled:opacity-50"
+              :class="preferFreeMode === 'all_free'
+                ? 'bg-white text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border dark:border-emerald-400/35 shadow-2xs'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'"
+              @click="handleSetPreferFreeMode('all_free')"
+            >
+              全部 Free 模型
+            </button>
+          </div>
+
+          <!-- Remember Paid Account Toggle -->
+          <button
+            type="button"
+            :disabled="savingPreferFree"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border transition-all cursor-pointer disabled:opacity-50"
+            :class="rememberPaidAccount
+              ? 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/16 dark:text-amber-200 dark:border-amber-400/35'
+              : 'bg-slate-50 text-slate-500 border-slate-200 dark:bg-slate-900 dark:text-slate-400 dark:border-slate-700'"
+            title="开启后，4h/3.8 Flash 临时切去 Free 号后，下次来 4a/4n 等付费请求会自动优先回到之前正在用的付费号"
+            @click="handleToggleRememberPaid"
+          >
+            <BookmarkCheck class="w-3.5 h-3.5" />
+            <span>4a/4n 记住付费号：{{ rememberPaidAccount ? '开' : '关' }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Presets & Custom Schemes Ribbon -->
-    <div class="bg-white border border-gray-200/80 rounded-xl p-3 shadow-2xs space-y-2.5">
+    <div class="bg-white border border-slate-200/80 rounded-2xl p-3.5 shadow-2xs space-y-2.5">
       <div class="flex items-center justify-between text-xs">
         <div class="flex items-center gap-1.5 font-medium text-gray-700">
           <SlidersHorizontal class="w-3.5 h-3.5 text-brand-600" />

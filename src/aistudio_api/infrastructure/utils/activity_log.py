@@ -51,6 +51,7 @@ def begin(
     account_id: str | None = None,
     account_email: str | None = None,
     auth_user: str | None = None,
+    account_tier: str | None = None,
 ) -> str:
     """登记一条进行中的调用，返回记录 id。"""
     global _active_count
@@ -71,6 +72,7 @@ def begin(
         "account_id": account_id,
         "account_email": account_email,
         "auth_user": auth_user,
+        "account_tier": account_tier,
         "api_key_id": api_key_id,
         "api_key_name": api_key_name,
         "status": "active",
@@ -91,6 +93,48 @@ def begin(
             _by_id.pop(oldest, None)
     _current_entry_id.set(entry_id)
     return entry_id
+
+
+def set_account(
+    entry_id: str | None,
+    *,
+    account_id: str | None = None,
+    account_email: str | None = None,
+    auth_user: str | None = None,
+    account_tier: str | None = None,
+) -> None:
+    """实时更新指定调用记录所绑定的账号信息（含选号与 429 切号后的最终账号）。"""
+    if not entry_id:
+        return
+    with _lock:
+        entry = _by_id.get(entry_id)
+        if entry is None:
+            return
+        if account_id:
+            entry["account_id"] = account_id
+        if account_email:
+            entry["account_email"] = account_email
+        if auth_user is not None and str(auth_user) != "":
+            entry["auth_user"] = str(auth_user)
+        if account_tier:
+            entry["account_tier"] = account_tier
+
+
+def update_current_account(
+    *,
+    account_id: str | None = None,
+    account_email: str | None = None,
+    auth_user: str | None = None,
+    account_tier: str | None = None,
+) -> None:
+    """更新当前请求上下文关联调用记录的账号信息。"""
+    set_account(
+        _current_entry_id.get(),
+        account_id=account_id,
+        account_email=account_email,
+        auth_user=auth_user,
+        account_tier=account_tier,
+    )
 
 
 def set_thinking(entry_id: str | None, thinking: str | None) -> None:
@@ -122,6 +166,7 @@ def finish(
     account_id: str | None = None,
     account_email: str | None = None,
     auth_user: str | None = None,
+    account_tier: str | None = None,
 ) -> None:
     """补齐调用结果、token 与耗时。"""
     global _active_count
@@ -129,6 +174,18 @@ def finish(
         return
     if _current_entry_id.get() == entry_id:
         _current_entry_id.set(None)
+    # 兜底读取当前尝试账号上下文，防止假流式/抗截断/非流式或报错路径丢失实际账号
+    if not (account_id and account_email and account_tier):
+        from aistudio_api.infrastructure.utils.attempt_context import (
+            current_attempt_account,
+        )
+
+        ctx_acc = current_attempt_account() or {}
+        account_id = account_id or ctx_acc.get("account_id")
+        account_email = account_email or ctx_acc.get("account_email")
+        if auth_user is None:
+            auth_user = ctx_acc.get("auth_user")
+        account_tier = account_tier or ctx_acc.get("account_tier")
     usage_payload: tuple[str | None, str | None, bool, str | None, int, int, int] | None = None
     with _lock:
         entry = _by_id.get(entry_id)
@@ -158,8 +215,10 @@ def finish(
             entry["account_id"] = account_id
         if account_email:
             entry["account_email"] = account_email
-        if auth_user:
-            entry["auth_user"] = auth_user
+        if auth_user is not None and str(auth_user) != "":
+            entry["auth_user"] = str(auth_user)
+        if account_tier:
+            entry["account_tier"] = account_tier
         _active_count = max(0, _active_count - 1)
         usage_payload = (
             entry.get("api_key_id"),

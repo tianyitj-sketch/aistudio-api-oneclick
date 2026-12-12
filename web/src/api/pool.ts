@@ -19,6 +19,8 @@ import type {
   PoolEnhancementsResponse,
   PoolImportResult,
   PoolOverview,
+  PreferFreeMode,
+  PreferFreePolicyResponse,
   QuotaResetInfo,
   QuotaResetUpdate,
 } from '@/types/pool.ts'
@@ -38,6 +40,21 @@ export const poolApi = {
 
   updateQuotaReset(payload: QuotaResetUpdate): Promise<QuotaResetInfo & { ok: boolean }> {
     return request<QuotaResetInfo & { ok: boolean }>('/pool/quota-reset', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  preferFreePolicy(): Promise<PreferFreePolicyResponse> {
+    return request<PreferFreePolicyResponse>('/pool/prefer-free')
+  },
+
+  updatePreferFreePolicy(payload: {
+    prefer_free_mode?: PreferFreeMode
+    prefer_free_models?: string[]
+    remember_paid_account?: boolean
+  }): Promise<PreferFreePolicyResponse> {
+    return request<PreferFreePolicyResponse>('/pool/prefer-free', {
       method: 'PUT',
       body: JSON.stringify(payload),
     })

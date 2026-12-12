@@ -7,6 +7,8 @@ export interface CookieGroup {
   browserName?: string
   createdAt: string
   accounts: AccountWithStats[]
+  todayRequests: number
+  todayRateLimited: number
   totalRequests: number
   totalSuccess: number
   totalRateLimited: number
@@ -44,12 +46,22 @@ export function useCookieGroups(
       const cid = groupOrder[i]
       const accList = map[cid]
 
+      let todayRequests = 0
+      let todayRateLimited = 0
       let totalRequests = 0
       let totalSuccess = 0
       let totalRateLimited = 0
       let hasActive = false
       for (let j = 0; j < accList.length; j++) {
         const a = accList[j]
+        const mReqs = a.model_requests || {}
+        for (const v of Object.values(mReqs)) {
+          todayRequests += Number(v) || 0
+        }
+        const mRates = a.model_rate_limited || {}
+        for (const v of Object.values(mRates)) {
+          todayRateLimited += Number(v) || 0
+        }
         totalRequests += a.requests || 0
         totalSuccess += a.success || 0
         totalRateLimited += a.rate_limited || 0
@@ -74,6 +86,8 @@ export function useCookieGroups(
         browserName,
         createdAt: earliestCreatedAt,
         accounts: accList,
+        todayRequests,
+        todayRateLimited,
         totalRequests,
         totalSuccess,
         totalRateLimited,

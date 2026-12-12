@@ -210,6 +210,7 @@ async def activate_account(
     if runtime_state.rotator:
         runtime_state.rotator.add_account(account.id)
         runtime_state.rotator.clear_cooldown(account.id)
+        runtime_state.rotator.remember_paid_account(account.id, account.tier)
     log.info("激活账号: id=%s, name=%s", account.id, account.name)
     return to_account_response(account)
 
@@ -859,6 +860,7 @@ async def import_cookies(
     if runtime_state.rotator:
         runtime_state.rotator.add_account(account.id)
         runtime_state.rotator.clear_cooldown(account.id)
+        runtime_state.rotator.remember_paid_account(account.id, account.tier)
     gateway_session = runtime_state.client.session if runtime_state.client else None
     active_acc = account_service.get_active_account()
     if gateway_session is not None and (

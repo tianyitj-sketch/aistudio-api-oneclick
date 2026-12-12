@@ -1671,6 +1671,112 @@ async def update_pool_quota_reset(req: QuotaResetUpdateRequest) -> dict[str, obj
     return {"ok": True, **get_quota_reset_info()}
 
 
+class PreferFreePolicyUpdateRequest(BaseModel):
+    prefer_free_mode: str | None = None
+    prefer_free_models: list[str] | None = None
+    remember_paid_account: bool | None = None
+
+
+def _build_prefer_free_snapshot(runtime_state: RuntimeState) -> dict[str, object]:
+    from aistudio_api.infrastructure.account.cookie_parser import normalize_benefit_tier
+    from aistudio_api.infrastructure.gateway.model_defaults import (
+        get_configured_prefer_free_policy,
+    )
+
+    policy = get_configured_prefer_free_policy()
+    free_count = 0
+    paid_count = 0
+    account_service = runtime_state.account_service
+    if account_service is not None:
+        for acc in account_service.list_accounts():
+            if not acc.enabled:
+                continue
+            t = normalize_benefit_tier(getattr(acc, "tier", "Free")).lower()
+            if t == "free":
+                free_count += 1
+            elif t in ("pro", "ultra", "ultra_20x"):
+                paid_count += 1
+    rotator = runtime_state.rotator
+    return {
+        **policy,
+        "free_accounts_count": free_count,
+        "paid_accounts_count": paid_count,
+        "last_paid_account_id": rotator.last_paid_account_id if rotator else None,
+    }
+
+
+@protected_router.get("/pool/prefer-free")
+async def get_pool_prefer_free(
+    runtime_state: RuntimeState = Depends(get_runtime_state),
+) -> dict[str, object]:
+    """读取 Free 优先省付费号调度策略（供账号与号池页开关使用）。"""
+    return _build_prefer_free_snapshot(runtime_state)
+
+
+@protected_router.put("/pool/prefer-free")
+async def update_pool_prefer_free(
+    req: PreferFreePolicyUpdateRequest,
+    runtime_state: RuntimeState = Depends(get_runtime_state),
+) -> dict[str, object]:
+    """更新 Free 优先省付费号调度策略并热重载。"""
+    from aistudio_api.infrastructure.gateway.model_defaults import (
+        get_configured_prefer_free_policy,
+        validate_config_sections,
+    )
+
+    current = get_configured_prefer_free_policy()
+    mode = (
+        str(req.prefer_free_mode).strip().lower()
+        if req.prefer_free_mode is not None
+        else str(current["prefer_free_mode"])
+    )
+    if mode not in ("off", "hydrogen_flash", "all_free"):
+        raise HTTPException(
+            400, detail="prefer_free_mode 必须是 off / hydrogen_flash / all_free 之一"
+        )
+    models = (
+        [str(x).strip().lower() for x in req.prefer_free_models if str(x).strip()]
+        if req.prefer_free_models is not None
+        else list(current["prefer_free_models"])  # type: ignore[arg-type]
+    )
+    if not models:
+        models = ["hydrogen", "3.8-flash"]
+    remember_paid = (
+        bool(req.remember_paid_account)
+        if req.remember_paid_account is not None
+        else bool(current["remember_paid_account"])
+    )
+
+    config_path = _resolve_config_path(None)
+    raw_text = config_path.read_text(encoding="utf-8") if config_path.exists() else ""
+    parsed: object = yaml.safe_load(raw_text) if raw_text.strip() else {}
+    if not isinstance(parsed, dict):
+        parsed = {}
+    rotator_cfg = parsed.get("rotator")
+    if not isinstance(rotator_cfg, dict):
+        rotator_cfg = {}
+    rotator_cfg["prefer_free_mode"] = mode
+    rotator_cfg["prefer_free_models"] = models
+    rotator_cfg["remember_paid_account"] = remember_paid
+    parsed["rotator"] = rotator_cfg
+    try:
+        validate_config_sections(parsed)
+    except ValueError as e:
+        raise HTTPException(400, detail=f"配置校验失败: {e}") from e
+
+    config_path.write_text(
+        yaml.safe_dump(parsed, allow_unicode=True, sort_keys=False), encoding="utf-8"
+    )
+    invalidate_config_cache()
+    logger.info(
+        "已更新 Free 优先调度策略: mode=%s, models=%s, remember_paid=%s",
+        mode,
+        models,
+        remember_paid,
+    )
+    return {"ok": True, **_build_prefer_free_snapshot(runtime_state)}
+
+
 @protected_router.post("/pool/bulk")
 async def pool_bulk_action(
     req: PoolBulkRequest,

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import type { AccountWithStats } from '@/types/accounts.ts'
-import Badge from '@/components/ui/Badge.vue'
 import Button from '@/components/ui/Button.vue'
 import ModelQuotaGrid from './ModelQuotaGrid.vue'
 import {
@@ -80,6 +79,44 @@ const todayRequests = computed(() => {
   return Object.values(reqs).reduce((sum, count) => sum + (Number(count) || 0), 0)
 })
 
+const todayRateLimited = computed(() => {
+  const rates = props.account.model_rate_limited || {}
+  return Object.values(rates).reduce((sum, count) => sum + (Number(count) || 0), 0)
+})
+
+const activeCooldownSeconds = computed(() => {
+  let maxSec = Number(props.account.cooldown_remaining || 0)
+  const mCds = props.account.model_cooldowns || {}
+  for (const val of Object.values(mCds)) {
+    const n = Number(val || 0)
+    if (n > maxSec) maxSec = n
+  }
+  const todayModels = props.account.today_models || {}
+  for (const detail of Object.values(todayModels)) {
+    const n = Number(detail?.cooldown_remaining || 0)
+    if (n > maxSec) maxSec = n
+  }
+  return maxSec
+})
+
+const activeCooldownText = computed(() => {
+  const secs = activeCooldownSeconds.value
+  if (secs <= 0) return ''
+  if (secs < 60) return `剩 ${Math.ceil(secs)} 秒`
+  const mins = Math.ceil(secs / 60)
+  if (mins < 60) return `剩 ${mins} 分`
+  const h = Math.floor(mins / 60)
+  const m = mins % 60
+  return m > 0 ? `剩 ${h}时${m}分` : `剩 ${h} 小时`
+})
+
+const isCoolingNow = computed(() => activeCooldownSeconds.value > 0)
+const showClearLockBtn = computed(
+  () =>
+    !props.account.session_expired &&
+    (isCoolingNow.value || todayRateLimited.value > 0 || props.account.is_available === false),
+)
+
 const accountsStore = useAccountsStore()
 const detectingEmail = ref(false)
 const detectingTier = ref(false)
@@ -139,19 +176,30 @@ async function handleDetectTier() {
 
 <template>
   <div
-    class="relative bg-white border rounded-xl p-3 shadow-2xs transition-all hover:shadow-xs"
+    class="relative overflow-hidden border rounded-2xl p-3.5 transition-all"
     :class="[
       !isEnabled
-        ? 'border-gray-200 bg-gray-50/60 opacity-60'
+        ? 'border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-900/50 opacity-60'
         : account.session_expired
-          ? 'border-rose-300 bg-rose-50/20'
+          ? 'border-rose-300 dark:border-rose-400/45 bg-rose-50/40 dark:bg-[#1a0f1a]/90'
           : active
-            ? 'border-brand-300 bg-brand-50/20 ring-1 ring-brand-400/20'
-            : 'border-gray-200/80 hover:border-gray-300',
+            ? 'border-indigo-300/80 dark:border-cyan-400/45 bg-gradient-to-r from-sky-50/90 via-white/95 to-white/95 dark:from-cyan-950/60 dark:via-[#0d1629]/95 dark:to-[#0b1222]/95 shadow-sm dark:shadow-md dark:shadow-cyan-950/50'
+            : isCoolingNow
+              ? 'border-amber-300/80 dark:border-amber-400/40 bg-amber-50/35 dark:bg-[#151828]/92'
+              : 'border-slate-200/80 dark:border-slate-800/90 bg-white/90 dark:bg-[#0c1324]/88 hover:border-indigo-200 dark:hover:border-cyan-400/30',
     ]"
   >
+    <!-- 激活账号左侧渐变指示条 -->
+    <div
+      v-if="active && isEnabled && !account.session_expired"
+      class="pointer-events-none absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full bg-gradient-to-b from-sky-500 to-indigo-600 dark:from-cyan-400 dark:to-indigo-500"
+    />
+
     <!-- Sub-Account Header Bar -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <div
+      class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+      :class="active && isEnabled && !account.session_expired ? 'pl-2' : ''"
+    >
       <div class="flex items-center gap-2.5 min-w-0">
         <!-- Enable/Disable Switch -->
         <button
@@ -160,7 +208,7 @@ async function handleDetectTier() {
           :aria-checked="isEnabled"
           :disabled="togglingEnabled"
           class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none"
-          :class="[isEnabled ? 'bg-emerald-500' : 'bg-gray-300', { 'opacity-50 cursor-wait': togglingEnabled }]"
+          :class="[isEnabled ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700', { 'opacity-50 cursor-wait': togglingEnabled }]"
           title="启用或禁用此账号参与调度"
           @click="handleToggleEnabled"
         >
@@ -172,15 +220,15 @@ async function handleDetectTier() {
 
         <!-- User Index Badge: u/0, u/1... -->
         <span
-          class="px-2 py-0.5 rounded-full text-xs font-mono font-bold shrink-0"
+          class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold shrink-0 border"
           :class="[
             !isEnabled
-              ? 'bg-gray-200 text-gray-500'
+              ? 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
               : account.session_expired
-                ? 'bg-rose-100 text-rose-800 border border-rose-200'
+                ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-400/40'
                 : active
-                  ? 'bg-brand-500 text-white'
-                  : 'bg-blue-50 text-blue-700 border border-blue-200/60',
+                  ? 'bg-gradient-to-r from-sky-500 to-indigo-600 dark:from-cyan-400 dark:to-indigo-500 text-white dark:text-slate-950 border-transparent shadow-xs'
+                  : 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-cyan-500/12 dark:text-cyan-300 dark:border-cyan-400/30',
           ]"
         >
           u/{{ account.auth_user }}
@@ -189,15 +237,15 @@ async function handleDetectTier() {
         <!-- Benefit Tier Badge: Free / Plus / Pro / Ultra -->
         <button
           type="button"
-          class="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold shrink-0 transition-opacity hover:opacity-80 cursor-pointer"
+          class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold shrink-0 border transition-opacity hover:opacity-85 cursor-pointer"
           :class="[
             accountTier.startsWith('Ultra')
-              ? 'bg-purple-100 text-purple-800 border border-purple-300'
+              ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-500/18 dark:text-purple-300 dark:border-purple-400/35'
               : accountTier === 'Pro'
-                ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-400/35'
                 : accountTier === 'Plus'
-                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                  : 'bg-gray-100 text-gray-600 border border-gray-200/80',
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/35'
+                  : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800/90 dark:text-slate-300 dark:border-slate-700',
             { 'opacity-50 cursor-wait': detectingTier },
           ]"
           :disabled="detectingTier"
@@ -223,7 +271,7 @@ async function handleDetectTier() {
             >
             <button
               type="button"
-              class="text-emerald-600 hover:text-emerald-700"
+              class="text-emerald-500 hover:text-emerald-400 cursor-pointer"
               @click="saveGroup"
             >
               <Check class="w-3 h-3" />
@@ -232,11 +280,11 @@ async function handleDetectTier() {
           <button
             v-else
             type="button"
-            class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium text-gray-500 bg-gray-100 hover:bg-gray-200/80 transition-colors cursor-pointer border border-gray-200"
+            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-mono font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200/80 dark:hover:bg-slate-700 transition-colors cursor-pointer border border-slate-200 dark:border-slate-700"
             title="点击修改所属分组"
             @click="startEditGroup"
           >
-            <Tag class="w-2.5 h-2.5 text-gray-400" />
+            <Tag class="w-2.5 h-2.5 text-slate-400" />
             <span>{{ account.group || 'default' }}</span>
           </button>
         </div>
@@ -244,26 +292,26 @@ async function handleDetectTier() {
         <!-- Account Name & Memo -->
         <div class="truncate">
           <div class="flex items-center gap-1.5">
-            <span class="font-semibold text-gray-900 text-xs truncate">
+            <span class="font-bold text-slate-900 dark:text-white text-xs truncate">
               {{ account.email || account.name || 'Google Account' }}
             </span>
             <button
               type="button"
-              class="text-gray-300 hover:text-gray-600 transition-colors cursor-pointer"
+              class="text-slate-400 hover:text-slate-700 dark:hover:text-cyan-300 transition-colors cursor-pointer"
               title="重命名账号"
               @click="emit('editName')"
             >
               <Edit2 class="w-3 h-3" />
             </button>
           </div>
-          <div class="text-[11px] text-gray-400 font-mono truncate flex items-center gap-1.5">
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate flex items-center gap-1.5">
             <span
               v-if="account.email && account.name && account.name !== account.email"
-              class="text-gray-500"
+              class="text-slate-500 dark:text-slate-400"
             >{{ account.name }} ·</span>
             <span
               v-else-if="!account.email"
-              class="text-amber-600/90 bg-amber-50 px-1 py-0.2 rounded text-[10px] border border-amber-200/50"
+              class="text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 px-1 rounded text-[10px] border border-amber-200 dark:border-amber-400/30"
             >未记录邮箱</span>
             <span>ID: {{ account.id }}</span>
           </div>
@@ -271,67 +319,82 @@ async function handleDetectTier() {
       </div>
 
       <!-- Sub-Account Stats & Controls -->
-      <div class="flex items-center gap-2 sm:gap-3 shrink-0 flex-wrap">
+      <div class="flex items-center gap-2 sm:gap-2.5 shrink-0 flex-wrap">
         <div class="flex items-center gap-2 text-xs font-mono">
-          <span class="text-gray-700">今日: <strong>{{ todayRequests }}</strong></span>
-          <span class="text-gray-400">· 累计: <strong>{{ account.requests || 0 }}</strong></span>
-          <Badge
-            variant="green"
-            size="sm"
+          <span class="text-slate-700 dark:text-cyan-100">
+            今日: <strong class="text-slate-900 dark:text-white">{{ todayRequests }}</strong>
+          </span>
+          <span class="text-slate-500 dark:text-slate-400">
+            · 累计: <strong class="text-slate-700 dark:text-slate-200">{{ account.requests || 0 }}</strong>
+          </span>
+          <span
+            class="px-2 py-0.5 rounded-full text-[11px] font-semibold border bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-400/35"
+            title="历史累计成功调用次数"
           >
-            {{ account.success || 0 }}
-          </Badge>
-          <Badge
-            :variant="(account.rate_limited || 0) > 0 ? 'red' : 'gray'"
-            size="sm"
+            成功 {{ account.success || 0 }}
+          </span>
+          <span
+            class="px-2 py-0.5 rounded-full text-[11px] font-semibold border"
+            :class="(todayRateLimited > 0 || isCoolingNow)
+              ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/18 dark:text-rose-300 dark:border-rose-400/40'
+              : 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800/80 dark:text-slate-400 dark:border-slate-700'"
+            :title="`今日 429 次数：${todayRateLimited}（16:00 自动归零，点「重置锁定」也会归零）\n历史累计 429：${account.rate_limited || 0} 次`"
           >
-            429: {{ account.rate_limited || 0 }}
-          </Badge>
+            今日429: {{ todayRateLimited }}
+          </span>
         </div>
 
         <!-- Status Pill -->
         <div
           v-if="!isEnabled"
-          class="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full border border-gray-200"
+          class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-full border border-slate-200 dark:border-slate-700"
         >
           <span>已停用</span>
         </div>
         <div
           v-else-if="account.session_expired"
-          class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200"
+          class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/18 px-2.5 py-0.5 rounded-full border border-rose-200 dark:border-rose-400/40"
           title="该账号登录态已失效，已被系统禁用。更新 Cookie 凭据后可点击恢复。"
         >
-          <AlertCircle class="w-3 h-3 text-rose-600" />
+          <AlertCircle class="w-3 h-3" />
           <span>登录态失效</span>
         </div>
         <div
+          v-else-if="isCoolingNow"
+          class="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/18 px-2.5 py-0.5 rounded-full border border-amber-300 dark:border-amber-400/40"
+          title="当前存在处于 429 冷却中的模型，冷却结束或点右侧解除锁定即可恢复"
+        >
+          <Clock class="w-3 h-3" />
+          <span>429 冷却中 ({{ activeCooldownText }})</span>
+        </div>
+        <div
           v-else-if="active"
-          class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200"
+          class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/18 px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-400/45"
         >
           <CheckCircle2 class="w-3 h-3" />
           <span>当前激活</span>
         </div>
         <div
           v-else-if="account.is_available === false"
-          class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200"
+          class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/18 px-2.5 py-0.5 rounded-full border border-amber-200 dark:border-amber-400/40"
         >
           <Clock class="w-3 h-3" />
           <span>配额耗尽</span>
         </div>
         <div
           v-else
-          class="text-[11px] text-gray-400 font-medium"
+          class="inline-flex items-center text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-slate-800/90 px-2.5 py-0.5 rounded-full border border-emerald-200/80 dark:border-slate-700"
         >
           就绪
         </div>
 
         <!-- Action Buttons -->
-        <div class="flex items-center gap-1.5 ml-1">
+        <div class="flex items-center gap-1 ml-0.5">
           <!-- 恢复按钮 -->
           <button
             v-if="account.session_expired"
             type="button"
-            class="px-2 py-0.5 text-[11px] font-medium text-rose-700 bg-rose-100 hover:bg-rose-200 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
+            class="px-2.5 py-1 text-[11px] font-semibold text-rose-700 dark:text-rose-200 bg-rose-100 dark:bg-rose-500/20 hover:bg-rose-200 dark:hover:bg-rose-500/30 border border-rose-200 dark:border-rose-400/40 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
             title="解除登录态失效禁用状态并重新测试"
             @click="emit('clearCooldown')"
           >
@@ -351,7 +414,7 @@ async function handleDetectTier() {
 
           <button
             type="button"
-            class="p-1 text-gray-400 hover:text-brand-600 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+            class="p-1.5 text-slate-500 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-cyan-300 hover:bg-slate-100 dark:hover:bg-slate-800/90 rounded-lg transition-colors cursor-pointer"
             :class="{ 'opacity-50 cursor-not-allowed': detectingEmail }"
             title="自动识别并记录此子账号真实邮箱与订阅类型"
             :disabled="detectingEmail"
@@ -361,19 +424,22 @@ async function handleDetectTier() {
           </button>
 
           <button
-            v-if="(account.rate_limited || 0) > 0 && !account.session_expired"
+            v-if="showClearLockBtn"
             type="button"
-            class="p-1 text-gray-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
-            title="清除该账号锁定"
+            class="px-2 py-1 text-[11px] font-semibold text-amber-700 dark:text-amber-200 bg-amber-50 dark:bg-amber-500/18 hover:bg-amber-100 dark:hover:bg-amber-500/30 border border-amber-200 dark:border-amber-400/35 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1"
+            title="清除该账号当前所有模型的 429 冷却锁定"
             @click="emit('clearCooldown')"
           >
-            <RotateCcw class="w-3.5 h-3.5" />
+            <RotateCcw class="w-3 h-3" />
+            <span class="hidden md:inline">解锁</span>
           </button>
 
           <button
             type="button"
-            class="p-1 text-gray-400 hover:text-brand-600 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
-            :class="{ 'text-brand-600 bg-brand-50': modelsExpanded }"
+            class="p-1.5 rounded-lg transition-colors cursor-pointer"
+            :class="modelsExpanded
+              ? 'text-indigo-600 dark:text-cyan-300 bg-indigo-50 dark:bg-cyan-500/15'
+              : 'text-slate-500 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-cyan-300 hover:bg-slate-100 dark:hover:bg-slate-800/90'"
             title="展开/收起模型今日余量明细（独立记忆）"
             @click="toggleModelsExpanded"
           >
@@ -382,7 +448,7 @@ async function handleDetectTier() {
 
           <button
             type="button"
-            class="p-1 text-gray-300 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer border-l border-gray-100 pl-1.5 ml-1"
+            class="p-1.5 text-slate-400 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 rounded-lg transition-colors cursor-pointer border-l border-slate-200/70 dark:border-slate-700/80 pl-2 ml-0.5"
             title="删除此子账号"
             @click="emit('delete')"
           >

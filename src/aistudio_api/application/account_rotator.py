@@ -604,6 +604,7 @@ class AccountRotator:
         self._lock = asyncio.Lock()
         self._last_saved_time: float = 0.0
         self._save_task: asyncio.Task[None] | None = None
+        self._last_paid_account_id: str | None = None
         self.load_state()
         self.cleanup_ghost_accounts()
         for account in self._store.list_accounts():
@@ -942,6 +943,57 @@ class AccountRotator:
             - min(100.0, idle_minutes * 0.5)
         )
 
+    def remember_paid_account(self, account_id: str | None, tier: str | None) -> None:
+        """记住最近使用的付费账号（Pro/Ultra/Ultra_20X），方便 4h/3.8-flash 切去 Free 后 4a/4n 无缝切回。"""
+        if not account_id:
+            return
+        from aistudio_api.infrastructure.account.cookie_parser import (
+            normalize_benefit_tier,
+        )
+
+        norm = normalize_benefit_tier(tier).lower()
+        if norm in ("pro", "ultra", "ultra_20x"):
+            self._last_paid_account_id = account_id
+
+    @property
+    def last_paid_account_id(self) -> str | None:
+        return self._last_paid_account_id
+
+    def has_available_tier(
+        self,
+        tier_name: str,
+        model: str | None = None,
+        active_groups: tuple[str, ...] | list[str] | None = None,
+    ) -> bool:
+        """检查号池中是否还有指定订阅等级（如 Free）对目标模型可用（未冷却、未失效）。"""
+        from aistudio_api.infrastructure.account.cookie_parser import (
+            normalize_benefit_tier,
+        )
+
+        target = normalize_benefit_tier(tier_name).lower()
+        candidates = self._get_eligible_candidates(
+            model=model,
+            active_groups=active_groups,
+        )
+        return any(
+            normalize_benefit_tier(acc.tier).lower() == target for acc, _ in candidates
+        )
+
+    @staticmethod
+    def _tier_priority_rank(tier: str | None) -> int:
+        from aistudio_api.infrastructure.account.cookie_parser import (
+            normalize_benefit_tier,
+        )
+
+        order = {
+            "free": 0,
+            "plus": 1,
+            "pro": 2,
+            "ultra": 3,
+            "ultra_20x": 4,
+        }
+        return order.get(normalize_benefit_tier(tier).lower(), 5)
+
     async def get_next_account(
         self,
         model: str | None = None,
@@ -985,13 +1037,47 @@ class AccountRotator:
                             return a
                 return candidates[0][0]
 
+            from aistudio_api.infrastructure.gateway.model_defaults import (
+                get_configured_prefer_free_policy,
+                should_prefer_free_for_model,
+            )
+
+            # 严格阶梯省付费号策略（Free -> Plus -> Pro -> Ultra -> Ultra_20X）：
+            # 只要池中仍有更低等级的可用账号，就只在最低可用等级集合内打分，耗尽/全部 429 后才无缝升级兜底。
+            if not required_tiers and should_prefer_free_for_model(model):
+                min_rank = min(
+                    self._tier_priority_rank(a.tier) for a, _ in valid_candidates
+                )
+                lowest_tier_candidates = [
+                    (a, s)
+                    for a, s in valid_candidates
+                    if self._tier_priority_rank(a.tier) == min_rank
+                ]
+                if lowest_tier_candidates:
+                    valid_candidates = lowest_tier_candidates
+
+            # 付费模型记住上次活跃付费号：4h/3.8-flash 临时切去 Free 后，下次 4a/4n 回来仍优先黏着上次付费号
+            effective_current_id = current_account_id
+            if required_tiers:
+                policy = get_configured_prefer_free_policy()
+                if policy.get("remember_paid_account", True):
+                    candidate_ids = {a.id for a, _ in valid_candidates}
+                    if (
+                        (not effective_current_id or effective_current_id not in candidate_ids)
+                        and self._last_paid_account_id
+                        and self._last_paid_account_id in candidate_ids
+                    ):
+                        effective_current_id = self._last_paid_account_id
+
             # 多维软打分选优
             best_account, _ = min(
                 valid_candidates,
                 key=lambda item: self._score_candidate(
-                    item[0], item[1], model, current_account_id
+                    item[0], item[1], model, effective_current_id
                 ),
             )
+            if required_tiers:
+                self.remember_paid_account(best_account.id, best_account.tier)
             if current_account_id and best_account.id != current_account_id:
                 logger.debug(
                     "调度选中候选账号: %s -> %s, model=%s, tier=%s",

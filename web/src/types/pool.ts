@@ -233,6 +233,7 @@ export interface ActivityEntry {
   account_id: string | null
   account_email: string | null
   auth_user: string | null
+  account_tier?: string | null
   api_key_name?: string | null
 }
 
@@ -543,4 +544,16 @@ export interface MihomoProxiesResponse {
   api_url: string
   groups: MihomoGroupInfo[]
   nodes: Record<string, MihomoNodeInfo>
+}
+
+export type PreferFreeMode = 'off' | 'hydrogen_flash' | 'all_free'
+
+export interface PreferFreePolicyResponse {
+  ok?: boolean
+  prefer_free_mode: PreferFreeMode
+  prefer_free_models: string[]
+  remember_paid_account: boolean
+  free_accounts_count: number
+  paid_accounts_count: number
+  last_paid_account_id?: string | null
 }
