@@ -32,11 +32,12 @@ const formInitialized = ref(false)
 
 const form = ref({
   enabled: true,
-  interval_minutes: 5,
+  interval_minutes: 60,
   refresh_on_expired: true,
-  browser_mode: 'hidden' as 'hidden' | 'headless' | 'off',
-  browser_interval_minutes: 10,
-  extension_interval_minutes: 5,
+  browser_mode: 'off' as 'hidden' | 'headless' | 'off',
+  browser_interval_minutes: 60,
+  extension_interval_minutes: 30,
+  allow_python_direct_rotate: false,
 })
 
 function syncForm(force = false) {
@@ -47,9 +48,10 @@ function syncForm(force = false) {
     enabled: cfg.enabled,
     interval_minutes: cfg.interval_minutes,
     refresh_on_expired: cfg.refresh_on_expired,
-    browser_mode: cfg.browser_mode || 'hidden',
-    browser_interval_minutes: cfg.browser_interval_minutes ?? 10,
-    extension_interval_minutes: cfg.extension_interval_minutes ?? 5,
+    browser_mode: cfg.browser_mode || 'off',
+    browser_interval_minutes: cfg.browser_interval_minutes ?? 60,
+    extension_interval_minutes: cfg.extension_interval_minutes ?? 30,
+    allow_python_direct_rotate: Boolean(cfg.allow_python_direct_rotate),
   }
   formInitialized.value = true
 }
@@ -80,10 +82,11 @@ async function saveConfig() {
       browser_mode: form.value.browser_mode,
       browser_interval_minutes: Number(form.value.browser_interval_minutes),
       extension_interval_minutes: Number(form.value.extension_interval_minutes),
+      allow_python_direct_rotate: form.value.allow_python_direct_rotate,
     })
     toast.success(
       res.config.enabled
-        ? `已保存并即时生效：网关 ${res.config.interval_minutes} 分 / 扩展 ${res.config.extension_interval_minutes} 分`
+        ? `已保存并即时生效：扩展 ${res.config.extension_interval_minutes} 分 · Python 直连${res.config.allow_python_direct_rotate ? `开启(${res.config.interval_minutes}分)` : '已关闭(推荐)'}`
         : '已保存：自动续期已关闭（扩展定时推送已暂停）',
     )
     await loadAll(true)
@@ -328,14 +331,27 @@ usePolling(() => void loadAll(false), 15000)
           <span>开启自动续期</span>
         </label>
 
-        <label class="flex items-center gap-1.5 text-slate-700" title="仅在无浏览器扩展在线时生效；扩展在线时会自动跳过网关直连续期以避免风控">
+        <label
+          class="flex items-center gap-1.5 text-slate-700 cursor-pointer"
+          title="默认关闭！防止 Python 后端与常驻浏览器扩展跨指纹争抢轮换 Cookie 触发 Google 全组踢下线；仅在无常驻浏览器扩展时建议开启"
+        >
+          <input v-model="form.allow_python_direct_rotate" type="checkbox" class="h-3.5 w-3.5 accent-brand-600">
+          <span>允许 Python 直连 RotateCookies（离线兜底）</span>
+        </label>
+
+        <label
+          class="flex items-center gap-1.5 text-slate-700 transition-opacity"
+          :class="form.allow_python_direct_rotate ? '' : 'opacity-45'"
+          title="仅在开启 Python 直连且无浏览器扩展在线时生效"
+        >
           <span>离线兜底间隔</span>
           <input
             v-model.number="form.interval_minutes"
             type="number"
             min="1"
             max="240"
-            class="w-16 rounded-lg border border-slate-200 bg-white px-2 py-1 text-right font-mono"
+            :disabled="!form.allow_python_direct_rotate"
+            class="w-16 rounded-lg border border-slate-200 bg-white px-2 py-1 text-right font-mono disabled:cursor-not-allowed"
           >
           <span>分钟</span>
         </label>

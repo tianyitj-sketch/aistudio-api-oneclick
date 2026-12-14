@@ -1513,6 +1513,8 @@ def set_cookie_keepalive(
         merged["enabled"] = payload["enabled"]
     if isinstance(payload.get("refresh_on_expired"), bool):
         merged["refresh_on_expired"] = payload["refresh_on_expired"]
+    if isinstance(payload.get("allow_python_direct_rotate"), bool):
+        merged["allow_python_direct_rotate"] = payload["allow_python_direct_rotate"]
     interval = payload.get("interval_minutes")
     if isinstance(interval, (int, float)) and not isinstance(interval, bool):
         merged["interval_minutes"] = max(1.0, min(240.0, float(interval)))
@@ -1551,6 +1553,8 @@ def get_configured_cookie_keepalive(
         "browser_interval_minutes": 60,
         # 浏览器扩展被动读取本地 Cookie 推送间隔（分钟，纯本地读取，不主动请求 Google）
         "extension_interval_minutes": 30,
+        # 是否允许网关 Python 后端直连 accounts.google.com/RotateCookies（默认关闭，防止与常驻浏览器扩展跨指纹撞风控导致整组掉登）
+        "allow_python_direct_rotate": False,
     }
     config = _load_yaml_config(_resolve_config_path(config_path))
     raw = config.get("cookie_keepalive")
@@ -1570,6 +1574,8 @@ def get_configured_cookie_keepalive(
         merged["enabled"] = raw["enabled"]
     if isinstance(raw.get("refresh_on_expired"), bool):
         merged["refresh_on_expired"] = raw["refresh_on_expired"]
+    if isinstance(raw.get("allow_python_direct_rotate"), bool):
+        merged["allow_python_direct_rotate"] = raw["allow_python_direct_rotate"]
     interval = raw.get("interval_minutes")
     if isinstance(interval, (int, float)) and not isinstance(interval, bool):
         merged["interval_minutes"] = max(1.0, min(240.0, float(interval)))
@@ -1578,6 +1584,8 @@ def get_configured_cookie_keepalive(
         merged["enabled"] = override["enabled"]
     if isinstance(override.get("refresh_on_expired"), bool):
         merged["refresh_on_expired"] = override["refresh_on_expired"]
+    if isinstance(override.get("allow_python_direct_rotate"), bool):
+        merged["allow_python_direct_rotate"] = override["allow_python_direct_rotate"]
     ov_interval = override.get("interval_minutes")
     if isinstance(ov_interval, (int, float)) and not isinstance(ov_interval, bool):
         merged["interval_minutes"] = max(1.0, min(240.0, float(ov_interval)))

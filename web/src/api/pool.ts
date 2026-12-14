@@ -158,6 +158,7 @@ export const poolApi = {
     browser_mode?: 'hidden' | 'headless' | 'off'
     browser_interval_minutes?: number
     extension_interval_minutes?: number
+    allow_python_direct_rotate?: boolean
   }): Promise<{ ok: boolean; config: CookieKeepalive['config'] }> {
     return request<{ ok: boolean; config: CookieKeepalive['config'] }>('/pool/cookies', {
       method: 'PUT',

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { Menu, Key, RefreshCw, ShieldAlert, ShieldCheck, Sun, Moon, Clock } from 'lucide-vue-next'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { Menu, Key, RefreshCw, ShieldAlert, ShieldCheck, Clock3, Eye, EyeOff } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth.ts'
-import { useThemeStore, type ThemePreference } from '@/stores/theme.ts'
+import { useThemeStore } from '@/stores/theme.ts'
 
 defineProps<{
   title: string
@@ -17,103 +18,169 @@ const emit = defineEmits<{
 const authStore = useAuthStore()
 const themeStore = useThemeStore()
 
-const THEME_MODES: { id: ThemePreference; label: string; tip: string }[] = [
-  { id: 'auto', label: '自动', tip: '按时间自动切换：07:00~19:00 白天冰川 / 19:00~07:00 夜晚深空' },
-  { id: 'light', label: '白天', tip: '固定白天模式（冰川渐变）' },
-  { id: 'dark', label: '夜晚', tip: '固定夜晚模式（深空赛博指挥舱）' },
-]
+// Live 16:00 Beijing Time Gemini Quota Reset Countdown
+const now = ref(new Date())
+let timer: ReturnType<typeof setInterval> | null = null
+
+const quotaResetCountdown = computed(() => {
+  const bjOffsetMs = 8 * 3600_000
+  const bjNow = new Date(now.value.getTime() + bjOffsetMs)
+  const bjTarget = new Date(bjNow.getTime())
+  bjTarget.setUTCHours(16, 0, 0, 0)
+  if (bjNow.getTime() >= bjTarget.getTime()) {
+    bjTarget.setUTCDate(bjTarget.getUTCDate() + 1)
+  }
+  const diffSec = Math.max(0, Math.floor((bjTarget.getTime() - bjNow.getTime()) / 1000))
+  const h = Math.floor(diffSec / 3600)
+  const m = Math.floor((diffSec % 3600) / 60)
+  const s = diffSec % 60
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+})
+
+const watermarkLabel = computed(() => {
+  if (themeStore.watermarkMode === 'clear') return '水印：清晰'
+  if (themeStore.watermarkMode === 'soft') return '水印：淡雅'
+  return '水印：隐藏'
+})
+
+onMounted(() => {
+  timer = setInterval(() => {
+    now.value = new Date()
+  }, 1000)
+})
+
+onUnmounted(() => {
+  if (timer) clearInterval(timer)
+})
 </script>
 
 <template>
   <header
-    class="h-16 backdrop-blur-2xl border-b px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 transition-colors"
-    :class="themeStore.isDark
-      ? 'bg-[#070b16]/82 border-cyan-400/18'
-      : 'bg-white/75 border-white/95 shadow-[0_4px_20px_-14px_rgba(15,23,42,0.12)]'"
+    class="h-16 backdrop-blur-xl border-b px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 transition-colors"
+    :style="{
+      backgroundColor: 'var(--ed-glass)',
+      borderColor: 'var(--ed-border)',
+    }"
   >
     <div class="flex items-center gap-3 min-w-0">
       <button
         type="button"
-        class="lg:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+        class="lg:hidden p-2 rounded-xl transition-opacity hover:opacity-80 cursor-pointer"
+        style="color: var(--ed-ink)"
         @click="emit('toggleSidebar')"
       >
         <Menu class="w-5 h-5" />
       </button>
-      <h1 class="text-base sm:text-lg font-black tracking-tight truncate grad-title">
-        {{ title }}
-      </h1>
+      <div class="min-w-0">
+        <h1 class="ed-serif text-lg sm:text-xl font-bold tracking-tight truncate" style="color: var(--ed-ink)">
+          {{ title }}
+        </h1>
+      </div>
     </div>
 
     <div class="flex items-center gap-2 sm:gap-2.5">
+      <!-- 16:00 Quota Reset Countdown -->
+      <div
+        class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold tabular-nums"
+        :style="{
+          backgroundColor: 'var(--ed-accent-soft)',
+          color: 'var(--ed-accent)',
+        }"
+        title="北京时间每日 16:00 刷新 Gemini 额度"
+      >
+        <Clock3 class="w-3 h-3 shrink-0" />
+        <span>16:00 重置</span>
+        <span>{{ quotaResetCountdown }}</span>
+      </div>
+
       <!-- Auth State Badge -->
       <div
         v-if="!authStore.authEnabled"
-        class="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200/70 text-[11px] font-medium text-amber-800"
+        class="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/12 border border-amber-500/30 text-[11px] font-medium text-amber-700 dark:text-amber-300"
         title="服务端未设置 AISTUDIO_WEB_PASSWORD，当前处于免密公开访问模式"
       >
-        <ShieldAlert class="w-3.5 h-3.5 text-amber-600 shrink-0" />
+        <ShieldAlert class="w-3.5 h-3.5 shrink-0" />
         <span>免密模式</span>
       </div>
       <div
         v-else
-        class="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/70 text-[11px] font-medium text-emerald-800"
+        class="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/12 border border-emerald-500/30 text-[11px] font-medium text-emerald-700 dark:text-emerald-300"
         title="服务端已启用 AISTUDIO_WEB_PASSWORD 控制台鉴权"
       >
-        <ShieldCheck class="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+        <ShieldCheck class="w-3.5 h-3.5 shrink-0" />
         <span>鉴权已启用</span>
       </div>
 
-      <!-- 昼夜三态切换：按时间自动 / 手动白天 B / 手动夜晚 A -->
-      <div
-        class="inline-flex items-center p-0.5 rounded-xl border text-[11px] font-semibold"
-        :class="themeStore.isDark
-          ? 'bg-slate-900/90 border-cyan-400/25'
-          : 'bg-slate-100/90 border-slate-200/80'"
+      <!-- Top-Right Watermark 3-Step Toggle (Clear / Soft / Off) -->
+      <button
+        type="button"
+        class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold cursor-pointer transition-opacity hover:opacity-85"
+        :style="{
+          backgroundColor: 'var(--ed-chip)',
+          borderColor: 'var(--ed-border)',
+          color: 'var(--ed-muted)',
+        }"
+        title="点击切换右上角 AI 娘淡雅水印（清晰 / 淡雅 / 隐藏）"
+        @click="themeStore.cycleWatermark()"
       >
-        <button
-          v-for="m in THEME_MODES"
-          :key="m.id"
-          type="button"
-          class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg transition-all cursor-pointer"
-          :class="themeStore.preference === m.id
-            ? (themeStore.isDark
-              ? 'bg-cyan-500/25 text-cyan-200 shadow-xs'
-              : 'bg-white text-indigo-700 shadow-xs')
-            : (themeStore.isDark
-              ? 'text-slate-400 hover:text-slate-200'
-              : 'text-slate-500 hover:text-slate-800')"
-          :title="m.tip"
-          @click="themeStore.setTheme(m.id)"
-        >
-          <Clock v-if="m.id === 'auto'" class="w-3 h-3 shrink-0" />
-          <Sun v-else-if="m.id === 'light'" class="w-3 h-3 text-amber-500 shrink-0" />
-          <Moon v-else class="w-3 h-3 text-cyan-400 shrink-0" />
-          <span class="hidden sm:inline">{{ m.label }}</span>
-        </button>
-      </div>
+        <Eye v-if="themeStore.watermarkMode !== 'off'" class="w-3 h-3" style="color: var(--ed-accent)" />
+        <EyeOff v-else class="w-3 h-3" />
+        <span>{{ watermarkLabel }}</span>
+      </button>
 
+      <!-- Quick AI-Girl Theme Switcher Pill (Also handy on mobile) -->
+      <button
+        type="button"
+        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer transition-opacity hover:opacity-85"
+        :style="{
+          backgroundColor: 'var(--ed-card)',
+          borderColor: 'var(--ed-border)',
+          color: 'var(--ed-ink)',
+        }"
+        title="点击切换下一位 AI 娘主题（共 8 套一娘一色）"
+        @click="themeStore.nextGirl()"
+      >
+        <span
+          class="w-2 h-2 rounded-full shrink-0"
+          :style="{ backgroundColor: themeStore.activeGirl.dotColor }"
+        />
+        <span class="hidden sm:inline">{{ themeStore.activeGirl.name }}</span>
+        <span class="sm:hidden">{{ themeStore.activeGirl.no }}/08</span>
+      </button>
+
+      <!-- Refresh Button -->
       <button
         type="button"
         :disabled="refreshing"
-        class="p-2 text-slate-500 hover:text-brand-600 dark:text-slate-400 dark:hover:text-cyan-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all cursor-pointer disabled:opacity-50"
+        class="p-2 rounded-full border transition-opacity hover:opacity-80 cursor-pointer disabled:opacity-50"
+        :style="{
+          backgroundColor: 'var(--ed-chip)',
+          borderColor: 'var(--ed-border)',
+          color: 'var(--ed-ink)',
+        }"
         title="刷新数据"
         @click="emit('refresh')"
       >
         <RefreshCw
-          class="w-4 h-4 transition-transform"
-          :class="{ 'animate-spin text-brand-600': refreshing }"
+          class="w-3.5 h-3.5 transition-transform"
+          :class="{ 'animate-spin': refreshing }"
+          :style="refreshing ? { color: 'var(--ed-accent)' } : {}"
         />
       </button>
 
+      <!-- Password Button -->
       <button
         v-if="authStore.authEnabled"
         type="button"
-        class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100/90 dark:bg-slate-800/90 hover:bg-slate-200/80 dark:hover:bg-slate-700 rounded-xl transition-colors cursor-pointer"
+        class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-full transition-opacity hover:opacity-90 cursor-pointer"
+        :style="{
+          backgroundColor: 'var(--ed-btn-bg)',
+          color: 'var(--ed-btn-ink)',
+        }"
         @click="emit('openTokenModal')"
       >
-        <Key class="w-3.5 h-3.5 text-slate-500 dark:text-cyan-400" />
-        <span class="hidden sm:inline">密码设置</span>
-        <span class="sm:hidden">密码</span>
+        <Key class="w-3.5 h-3.5" />
+        <span class="hidden sm:inline">密码</span>
       </button>
     </div>
   </header>

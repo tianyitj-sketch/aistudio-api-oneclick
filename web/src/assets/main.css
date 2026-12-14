@@ -17,73 +17,106 @@
 }
 
 :root {
-  --color-brand: #4f46e5;
-  --surface-page: #edf2fa;
-  --surface-card: rgba(255, 255, 255, 0.84);
-  --surface-subtle: #f4f7fc;
-  --border-subtle: rgba(148, 163, 184, 0.25);
+  --color-brand: #9a3412;
+  --surface-page: #f7f4ee;
+  --surface-card: rgba(252, 250, 246, 0.88);
+  --surface-subtle: #efe9de;
+  --border-subtle: rgba(31, 27, 22, 0.10);
+
+  /* Tokyo Editorial 「一娘一色」 default tokens (Claude 焦糖书卷) */
+  --ed-bg: #f7f4ee;
+  --ed-sidebar-bg: #f2ece2;
+  --ed-poster-bg: linear-gradient(175deg, #efe8dc 0%, #e5dac8 100%);
+  --ed-card: #fcfaf6;
+  --ed-card-glass: rgba(252, 250, 246, 0.88);
+  --ed-chip: #efe9de;
+  --ed-ink: #1f1b16;
+  --ed-muted: #766450;
+  --ed-subtle: #9c8a77;
+  --ed-accent: #9a3412;
+  --ed-accent-soft: rgba(154, 52, 18, 0.09);
+  --ed-border: rgba(31, 27, 22, 0.10);
+  --ed-btn-bg: #1f1b16;
+  --ed-btn-ink: #f7f4ee;
+  --ed-glass: rgba(247, 244, 238, 0.88);
+  --ed-input-bg: #ffffff;
 }
 
 html.dark {
-  --color-brand-50: #082f49;
-  --color-brand-100: #0c4a6e;
-  --color-brand-200: #075985;
-  --color-brand-300: #67e8f9;
-  --color-brand-400: #22d3ee;
-  --color-brand-500: #06b6d4;
-  --color-brand-600: #0891b2;
-  --color-brand-700: #0e7490;
-  --color-brand-800: #155e75;
-  --color-brand-900: #164e63;
-  --color-brand: #22d3ee;
-  --surface-page: #050811;
-  --surface-card: rgba(14, 21, 38, 0.88);
-  --surface-subtle: #0f172a;
-  --border-subtle: rgba(56, 189, 248, 0.22);
+  --color-brand-50: #1b1823;
+  --color-brand-100: #262033;
+  --color-brand-200: #3a2d4a;
+  --color-brand-300: #fda4af;
+  --color-brand-400: #fb7185;
+  --color-brand-500: #f43f5e;
+  --color-brand-600: #e11d48;
+  --color-brand-700: #be123c;
+  --color-brand-800: #9f1239;
+  --color-brand-900: #881337;
+  --color-brand: var(--ed-accent);
+  --surface-page: var(--ed-bg);
+  --surface-card: var(--ed-card-glass);
+  --surface-subtle: var(--ed-chip);
+  --border-subtle: var(--ed-border);
 }
 
-/* ===== 方案 B：白天 · 苹果冰川柔光画布 ===== */
+/* ===== 东京画册 · 一娘一色温润纸感画布 ===== */
 body {
-  font-family: "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
-  background-color: #edf2fa;
-  background-image:
-    radial-gradient(circle at 12% 6%, rgba(56, 189, 248, 0.16) 0px, transparent 44%),
-    radial-gradient(circle at 88% 10%, rgba(99, 102, 241, 0.14) 0px, transparent 44%),
-    radial-gradient(circle at 52% 96%, rgba(16, 185, 129, 0.09) 0px, transparent 45%),
-    linear-gradient(180deg, #f5f8fd 0%, #eaeff8 100%);
-  background-attachment: fixed;
-  color: #0f172a;
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--ed-bg);
+  background-image: none;
+  color: var(--ed-ink);
   -webkit-font-smoothing: antialiased;
-  transition: background-color 0.3s ease, color 0.25s ease;
+  transition: background-color 0.4s ease, color 0.3s ease;
 }
 
-/* ===== 方案 A：夜晚 · 深空曜石赛博指挥舱画布 + 科技网格 ===== */
 html.dark body {
-  background-color: #050811;
-  background-image:
-    radial-gradient(circle at 12% 8%, rgba(34, 211, 238, 0.16) 0px, transparent 42%),
-    radial-gradient(circle at 86% 12%, rgba(139, 92, 246, 0.2) 0px, transparent 44%),
-    radial-gradient(circle at 50% 96%, rgba(16, 185, 129, 0.11) 0px, transparent 44%),
-    linear-gradient(rgba(56, 189, 248, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(56, 189, 248, 0.05) 1px, transparent 1px),
-    linear-gradient(180deg, #050811 0%, #090e1d 100%);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 26px 26px, 26px 26px, 100% 100%;
-  background-attachment: fixed;
-  color: #e2e8f0;
+  background-color: var(--ed-bg);
+  background-image: none;
+  color: var(--ed-ink);
 }
 
-/* 昼夜渐变标题字体 */
+/* Editorial typography & paper grain utilities */
+.ed-serif {
+  font-family: Georgia, "Times New Roman", "Songti SC", serif;
+}
+
+.ed-quote {
+  font-family: "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", "FangSong", Georgia, serif;
+  letter-spacing: 0.02em;
+}
+
+.ed-paper-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.ed-watermark {
+  writing-mode: vertical-rl;
+  letter-spacing: 0.22em;
+  line-height: 1;
+}
+
+.poster-mask {
+  -webkit-mask-image: linear-gradient(to top, transparent 0%, rgba(0, 0, 0, 0.96) 12%, #000 100%);
+  mask-image: linear-gradient(to top, transparent 0%, rgba(0, 0, 0, 0.96) 12%, #000 100%);
+}
+
+.watermark-corner-mask {
+  -webkit-mask-image: radial-gradient(ellipse 88% 88% at 68% 36%, rgba(0, 0, 0, 1) 42%, rgba(0, 0, 0, 0.45) 74%, transparent 98%);
+  mask-image: radial-gradient(ellipse 88% 88% at 68% 36%, rgba(0, 0, 0, 1) 42%, rgba(0, 0, 0, 0.45) 74%, transparent 98%);
+}
+
+/* 杂志主标题 */
 .grad-title {
-  background: linear-gradient(90deg, #0284c7 0%, #4f46e5 52%, #7c3aed 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--ed-ink);
+  font-family: Georgia, "Times New Roman", "Songti SC", serif;
+  background: none;
+  -webkit-text-fill-color: currentColor;
 }
 html.dark .grad-title {
-  background: linear-gradient(90deg, #67e8f9 0%, #a78bfa 55%, #34d399 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--ed-ink);
+  background: none;
+  -webkit-text-fill-color: currentColor;
 }
 
 /* 等宽数字对齐 */
@@ -105,25 +138,21 @@ html.dark .grad-title {
   transform: translateY(-4px);
 }
 
-/* 冰川白 & 深空赛博卡片材质 */
+/* 东京画册暖纸 & 暗夜黑金细线卡片材质 */
 .rounded-2xl.bg-white,
 .rounded-3xl.bg-white {
-  background-color: rgba(255, 255, 255, 0.84);
-  backdrop-filter: blur(20px);
-  border-color: rgba(255, 255, 255, 0.96);
-  box-shadow:
-    0 1px 2px rgba(15, 23, 42, 0.04),
-    0 12px 30px -14px rgba(37, 99, 235, 0.13);
+  background-color: var(--ed-card-glass);
+  backdrop-filter: blur(16px);
+  border-color: var(--ed-border);
+  box-shadow: 0 1px 2px rgba(31, 27, 22, 0.04), 0 8px 24px -16px rgba(31, 27, 22, 0.12);
 }
 
 html.dark .rounded-2xl.bg-white,
 html.dark .rounded-3xl.bg-white {
-  background: linear-gradient(145deg, rgba(17, 25, 45, 0.86), rgba(10, 15, 28, 0.92));
-  border-color: rgba(56, 189, 248, 0.22);
-  box-shadow:
-    0 0 0 1px rgba(139, 92, 246, 0.08) inset,
-    0 14px 34px -14px rgba(0, 0, 0, 0.78);
-  backdrop-filter: blur(18px);
+  background: var(--ed-card-glass);
+  border-color: var(--ed-border);
+  box-shadow: 0 12px 30px -16px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(16px);
 }
 
 /* ===== 电池形态动态 3 档渐变能量条（昼夜各自独立配色） ===== */
@@ -215,38 +244,37 @@ html.dark .toast-card {
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75);
 }
 
-/* 白天 B 电池色系：冰川天蓝→靛蓝 / 杏金→暖珊瑚 / 樱红→深玫瑰 */
+/* 东京画册低饱和电池色系（浅色 & 深色统一高级耐看） */
 .battery-fill-high {
-  background: linear-gradient(90deg, #38bdf8 0%, #3b82f6 52%, #6366f1 100%);
-  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.32);
+  background: linear-gradient(90deg, #2f855a 0%, #38a169 100%);
+  box-shadow: none;
 }
 .battery-fill-mid {
-  background: linear-gradient(90deg, #fcd34d 0%, #fb923c 55%, #f97316 100%);
-  box-shadow: 0 2px 8px rgba(251, 146, 60, 0.32);
+  background: linear-gradient(90deg, #c07a28 0%, #d99b38 100%);
+  box-shadow: none;
 }
 .battery-fill-low {
-  background: linear-gradient(90deg, #fb7185 0%, #f43f5e 55%, #e11d48 100%);
-  box-shadow: 0 2px 8px rgba(244, 63, 94, 0.34);
+  background: linear-gradient(90deg, #c53030 0%, #e11d48 100%);
+  box-shadow: none;
 }
 .battery-fill-muted {
-  background: linear-gradient(90deg, #cbd5e1 0%, #94a3b8 100%);
+  background: linear-gradient(90deg, #b8b0a4 0%, #9c9488 100%);
 }
 
-/* 夜晚 A 电池色系：霓虹翠→电光青 / 激光金→赛博橙粉 / 霓虹玫红→电光紫 */
 html.dark .battery-fill-high {
-  background: linear-gradient(90deg, #10b981 0%, #06b6d4 52%, #22d3ee 100%);
-  box-shadow: 0 0 12px rgba(34, 211, 238, 0.52);
+  background: linear-gradient(90deg, #2f855a 0%, #48bb78 100%);
+  box-shadow: 0 0 8px rgba(72, 187, 120, 0.25);
 }
 html.dark .battery-fill-mid {
-  background: linear-gradient(90deg, #fde047 0%, #f59e0b 52%, #fb7185 100%);
-  box-shadow: 0 0 12px rgba(245, 158, 11, 0.48);
+  background: linear-gradient(90deg, #c07a28 0%, #eab308 100%);
+  box-shadow: 0 0 8px rgba(234, 179, 8, 0.25);
 }
 html.dark .battery-fill-low {
-  background: linear-gradient(90deg, #f43f5e 0%, #ec4899 52%, #a855f7 100%);
-  box-shadow: 0 0 12px rgba(236, 72, 153, 0.58);
+  background: linear-gradient(90deg, #e11d48 0%, #fb7185 100%);
+  box-shadow: 0 0 8px rgba(244, 63, 94, 0.28);
 }
 html.dark .battery-fill-muted {
-  background: linear-gradient(90deg, #334155 0%, #475569 100%);
+  background: linear-gradient(90deg, #3f3a47 0%, #524c5c 100%);
 }
 
 @keyframes floatSlow {
@@ -262,23 +290,23 @@ html.dark .battery-fill-muted {
   animation: floatSlow 8s ease-in-out infinite;
 }
 
-/* ==================== 夜间模式（方案 A 深空赛博）全局语义适配层 ==================== */
+/* ==================== 夜间模式（暗夜黑金 / 月光星夜）全局语义适配层 ==================== */
 
 html.dark .bg-white,
 html.dark .bg-white\/95,
 html.dark .bg-white\/90 {
-  background-color: rgba(14, 21, 38, 0.9);
+  background-color: var(--ed-card-glass);
 }
 
 html.dark .bg-white\/88,
 html.dark .bg-white\/85,
 html.dark .bg-white\/80 {
-  background-color: rgba(14, 21, 38, 0.82);
+  background-color: var(--ed-card-glass);
 }
 
 html.dark .bg-slate-50,
 html.dark .bg-gray-50 {
-  background-color: rgba(13, 20, 36, 0.88);
+  background-color: var(--ed-chip);
 }
 
 html.dark .bg-slate-50\/90,
@@ -292,7 +320,7 @@ html.dark .bg-gray-50\/70,
 html.dark .bg-gray-50\/60,
 html.dark .bg-gray-50\/50,
 html.dark .bg-gray-50\/40 {
-  background-color: rgba(11, 17, 32, 0.82);
+  background-color: var(--ed-chip);
 }
 
 html.dark .bg-slate-100,
@@ -303,7 +331,7 @@ html.dark .bg-gray-100,
 html.dark .bg-gray-100\/90,
 html.dark .bg-gray-100\/70,
 html.dark .bg-gray-100\/60 {
-  background-color: rgba(24, 34, 54, 0.9);
+  background-color: var(--ed-chip);
 }
 
 html.dark .bg-slate-200,

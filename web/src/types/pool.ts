@@ -204,6 +204,7 @@ export interface CookieKeepalive {
     browser_mode?: 'hidden' | 'headless' | 'off'
     browser_interval_minutes?: number
     extension_interval_minutes?: number
+    allow_python_direct_rotate?: boolean
   }
   running: boolean
   last_run_text: string | null

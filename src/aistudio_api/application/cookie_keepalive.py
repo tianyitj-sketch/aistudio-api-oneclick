@@ -327,19 +327,31 @@ async def refresh_all(
                                 "error": None,
                             }
 
-        # 自动保活/启动自检期间若扩展在线，严禁再用 Python httpx 直连 accounts.google.com/RotateCookies
-        # （避免与真实浏览器跨 TLS/UA 争抢轮换 PSIDTS 触发 Google 风控登出）。
-        skip_direct_rotation = ext_online and not force and reason in ("keepalive", "startup")
+        from aistudio_api.infrastructure.gateway.model_defaults import (
+            get_configured_cookie_keepalive,
+        )
+
+        allow_direct_rotate = bool(
+            get_configured_cookie_keepalive().get("allow_python_direct_rotate", False)
+        )
+        # 自动保活/启动自检期间若扩展在线，或用户关闭了 Python 直连 RotateCookies（默认关闭），
+        # 严禁再用 Python httpx 直连 accounts.google.com/RotateCookies（避免跨指纹风控登出）。
+        skip_due_to_ext = ext_online and not force and reason in ("keepalive", "startup")
+        skip_due_to_policy = (not allow_direct_rotate) and not force
         for acc in targets:
             if acc.id in ext_covered_ids:
                 continue
-            if skip_direct_rotation:
+            if skip_due_to_ext or skip_due_to_policy:
                 results[acc.id] = {
                     "ok": True,
                     "status": 200,
                     "changed": False,
                     "updated": [],
-                    "note": "扩展在线，跳过 Python 直连 RotateCookies（避免跨设备风控）",
+                    "note": (
+                        "扩展在线，跳过 Python 直连 RotateCookies（避免跨设备风控）"
+                        if ext_online
+                        else "已关闭 Python 直连 RotateCookies（跳过直连，等待浏览器扩展同步）"
+                    ),
                     "error": None,
                 }
                 continue
@@ -444,6 +456,18 @@ async def bootstrap_browser_cookies_on_startup() -> dict[str, Any]:
         return {
             "ok": True,
             "synced_from_browser": synced_from_browser,
+            "refreshed": 0,
+            "refresh_result": {"ok": True, "results": {}},
+        }
+
+    from aistudio_api.infrastructure.gateway.model_defaults import (
+        get_configured_cookie_keepalive,
+    )
+
+    if not bool(get_configured_cookie_keepalive().get("allow_python_direct_rotate", False)):
+        return {
+            "ok": True,
+            "synced_from_browser": 0,
             "refreshed": 0,
             "refresh_result": {"ok": True, "results": {}},
         }

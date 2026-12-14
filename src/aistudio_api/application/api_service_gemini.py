@@ -504,10 +504,22 @@ class Auth403RetryManager:
             self.current_prepared = None
             self.pinned_ctx = request_ctx
             if self.count == 3:
+                from aistudio_api.infrastructure.browser import extension_bridge
+                from aistudio_api.infrastructure.gateway.model_defaults import (
+                    get_configured_cookie_keepalive,
+                )
+
+                allow_direct = bool(
+                    get_configured_cookie_keepalive().get(
+                        "allow_python_direct_rotate", False
+                    )
+                )
                 account_svc = runtime_state.account_service
                 active_acc, _ = _request_account(request_ctx)
                 if (
-                    account_svc is not None
+                    allow_direct
+                    and not extension_bridge.is_connected()
+                    and account_svc is not None
                     and active_acc is not None
                     and hasattr(account_svc, "rotate_account_cookies")
                 ):
@@ -930,6 +942,9 @@ async def handle_attempt_exception(
                 from aistudio_api.infrastructure.browser import (
                     extension_bridge,
                 )
+                from aistudio_api.infrastructure.gateway.model_defaults import (
+                    get_configured_cookie_keepalive,
+                )
 
                 ext_connected = extension_bridge.is_connected()
                 # 按浏览器会话组（cookie_id）限流：同一浏览器下的多个子账号共享一份登录态，
@@ -966,7 +981,11 @@ async def handle_attempt_exception(
                             br.get("needs_login"),
                             br.get("error"),
                         )
-                else:
+                elif bool(
+                    get_configured_cookie_keepalive().get(
+                        "allow_python_direct_rotate", False
+                    )
+                ):
                     from aistudio_api.infrastructure.account.cookie_parser import (
                         load_cookies_from_auth_file,
                         probe_aistudio_session,

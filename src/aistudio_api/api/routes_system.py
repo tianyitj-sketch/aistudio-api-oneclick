@@ -1072,6 +1072,7 @@ async def pool_cookies_update(
         "browser_mode",
         "browser_interval_minutes",
         "extension_interval_minutes",
+        "allow_python_direct_rotate",
     }
     unknown = set(payload) - allowed
     if unknown:

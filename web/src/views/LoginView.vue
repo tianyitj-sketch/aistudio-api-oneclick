@@ -2,11 +2,10 @@
 import { ref, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.ts'
-import { useThemeStore, type ThemePreference } from '@/stores/theme.ts'
+import { useThemeStore } from '@/stores/theme.ts'
 import { useToastStore } from '@/stores/toast.ts'
-import Button from '@/components/ui/Button.vue'
 import ToastContainer from '@/components/ui/ToastContainer.vue'
-import { Lock, Eye, EyeOff, ShieldCheck, AlertCircle, Sun, Moon, Clock, Sparkles } from 'lucide-vue-next'
+import { Lock, Eye, EyeOff, ShieldCheck, AlertCircle, RotateCw } from 'lucide-vue-next'
 
 const router = useRouter()
 const route = useRoute()
@@ -18,12 +17,6 @@ const inputToken = ref('')
 const showPassword = ref(false)
 const loading = ref(false)
 const errorMsg = ref('')
-
-const THEME_MODES: { id: ThemePreference; label: string }[] = [
-  { id: 'auto', label: '自动' },
-  { id: 'light', label: '白天' },
-  { id: 'dark', label: '夜晚' },
-]
 
 onMounted(async () => {
   if (authStore.token) {
@@ -68,126 +61,197 @@ async function handleLogin() {
 </script>
 
 <template>
-  <div class="relative min-h-screen overflow-hidden bg-transparent flex flex-col justify-center items-center p-4 sm:p-6">
+  <div
+    class="relative min-h-screen flex flex-col lg:flex-row overflow-hidden transition-colors duration-400"
+    :style="{ backgroundColor: 'var(--ed-bg)', color: 'var(--ed-ink)' }"
+  >
     <ToastContainer />
 
-    <!-- 动态环境柔光球 -->
-    <div class="pointer-events-none fixed inset-0 overflow-hidden -z-10">
-      <div
-        class="animate-float-slow absolute -top-24 left-1/2 -translate-x-1/2 h-96 w-96 rounded-full blur-3xl opacity-35 dark:opacity-25"
-        :style="{ background: themeStore.isDark ? 'radial-gradient(circle, #22d3ee, transparent 70%)' : 'radial-gradient(circle, #38bdf8, transparent 70%)' }"
-      />
-      <div
-        class="animate-float-slow absolute bottom-[-100px] right-[12%] h-80 w-80 rounded-full blur-3xl opacity-30 dark:opacity-25"
-        style="animation-delay: -4s;"
-        :style="{ background: themeStore.isDark ? 'radial-gradient(circle, #a855f7, transparent 70%)' : 'radial-gradient(circle, #6366f1, transparent 70%)' }"
-      />
-    </div>
-
-    <!-- 右上角昼夜三态切换 -->
+    <!-- Subtle Washi Paper Grain -->
     <div
-      class="fixed top-4 right-4 inline-flex items-center p-0.5 rounded-xl border backdrop-blur-xl text-xs font-semibold shadow-sm"
-      :class="themeStore.isDark
-        ? 'bg-slate-900/85 border-cyan-400/25'
-        : 'bg-white/80 border-white/95'"
+      class="pointer-events-none fixed inset-0 z-0 ed-paper-grain"
+      :style="{ opacity: themeStore.isDark ? 0.04 : 0.032 }"
+    />
+
+    <!-- LEFT: Tokyo Editorial AI-Girl Poster (Unobstructed, Click to Switch 8 Themes!) -->
+    <aside
+      class="relative z-10 w-full lg:w-[400px] xl:w-[450px] shrink-0 lg:h-screen border-b lg:border-b-0 lg:border-r flex flex-col justify-between pt-5 px-6 pb-3 lg:pt-7 lg:px-8 lg:pb-0 overflow-hidden select-none transition-all duration-500"
+      :style="{ background: themeStore.activeGirl.vars['--ed-poster-bg'], borderColor: 'var(--ed-border)' }"
     >
-      <button
-        v-for="m in THEME_MODES"
-        :key="m.id"
-        type="button"
-        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg transition-all cursor-pointer"
-        :class="themeStore.preference === m.id
-          ? (themeStore.isDark ? 'bg-cyan-500/25 text-cyan-200' : 'bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-xs')
-          : (themeStore.isDark ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')"
-        @click="themeStore.setTheme(m.id)"
-      >
-        <Clock v-if="m.id === 'auto'" class="w-3.5 h-3.5" />
-        <Sun v-else-if="m.id === 'light'" class="w-3.5 h-3.5" />
-        <Moon v-else class="w-3.5 h-3.5" />
-        <span>{{ m.label }}</span>
-      </button>
-    </div>
-
-    <!-- 玻璃拟态登录卡片（白天冰川 / 夜晚深空赛博指挥舱） -->
-    <div class="relative overflow-hidden w-full max-w-md bg-white rounded-3xl p-8 sm:p-10 transition-all">
+      <!-- Vertical Issue Watermark Behind Portrait -->
       <div
-        class="pointer-events-none absolute inset-x-0 top-0 h-1"
-        :class="themeStore.isDark
-          ? 'bg-gradient-to-r from-cyan-400 via-indigo-500 to-purple-500'
-          : 'bg-gradient-to-r from-sky-400 via-indigo-500 to-violet-500'"
-      />
+        class="hidden lg:flex absolute top-20 right-4 z-0 pointer-events-none flex-col items-center gap-3"
+        :style="{ color: 'var(--ed-ink)', opacity: themeStore.isDark ? 0.075 : 0.065 }"
+      >
+        <span class="ed-watermark text-[52px] font-bold uppercase">{{ themeStore.activeGirl.id }}</span>
+        <span class="text-[10px] font-mono font-bold tracking-[0.26em]">VOL.{{ themeStore.activeGirl.no }}</span>
+      </div>
 
-      <!-- Header / Logo -->
-      <div class="text-center mb-8">
-        <div
-          class="relative w-16 h-16 text-white rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-xl ring-4"
-          :class="themeStore.isDark
-            ? 'bg-gradient-to-br from-cyan-400 via-indigo-500 to-purple-600 shadow-cyan-500/30 ring-cyan-400/15'
-            : 'bg-gradient-to-br from-sky-500 via-indigo-500 to-violet-600 shadow-indigo-500/30 ring-indigo-500/15'"
+      <!-- Top Character Switcher -->
+      <div class="relative z-20 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          class="inline-flex items-center gap-2 cursor-pointer hover:opacity-80 text-left"
+          title="点击切换下一位 AI 娘与配色主题"
+          @click="themeStore.nextGirl()"
         >
-          <Sparkles class="w-7 h-7" />
+          <span class="w-2.5 h-2.5 rounded-full" :style="{ backgroundColor: themeStore.activeGirl.dotColor }" />
+          <span class="ed-serif text-[17px] font-bold" style="color: var(--ed-ink)">
+            {{ themeStore.activeGirl.name }}
+          </span>
+          <span class="text-[11px]" style="color: var(--ed-muted)">
+            {{ themeStore.activeGirl.themeName }}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[10.5px] font-mono font-bold cursor-pointer hover:opacity-85"
+          :style="{
+            backgroundColor: 'var(--ed-glass)',
+            borderColor: 'var(--ed-border)',
+            color: 'var(--ed-ink)',
+          }"
+          @click="themeStore.nextGirl()"
+        >
+          <RotateCw class="w-3 h-3" style="color: var(--ed-accent)" />
+          <span>{{ themeStore.activeGirl.no }}/08</span>
+        </button>
+      </div>
+
+      <!-- Desktop Quote + Portrait -->
+      <div class="hidden lg:flex flex-1 min-h-0 flex-col justify-end relative mt-6">
+        <p
+          class="relative z-20 ed-quote text-[15px] leading-[1.75] pl-3.5 mb-3 cursor-pointer"
+          style="border-left: 2px solid var(--ed-accent); color: var(--ed-ink)"
+          @click="themeStore.nextGirl()"
+        >
+          “{{ themeStore.activeGirl.loginQuote }}”
+        </p>
+
+        <div class="relative z-10 w-full h-[64vh] max-h-[620px] flex items-end justify-center">
+          <img
+            :key="themeStore.activeGirl.id"
+            :src="themeStore.activeGirl.adultImg"
+            :alt="themeStore.activeGirl.name"
+            class="h-full w-auto max-w-none object-contain object-bottom poster-mask cursor-pointer"
+            :style="{ opacity: themeStore.isDark ? 0.94 : 0.92 }"
+            @click="themeStore.nextGirl()"
+          >
         </div>
-        <h1 class="text-2xl font-black tracking-tight grad-title">
-          {{ themeStore.isDark ? 'AI STUDIO COMMAND' : 'AI Studio Proxy' }}
-        </h1>
-        <p class="text-xs font-mono text-slate-500 dark:text-slate-400 mt-1.5">
-          {{ themeStore.isDark ? 'OBSIDIAN NIGHT MODE · 请输入管理密码解锁' : 'GLACIER DAY MODE · 私人多账号智能网关' }}
+      </div>
+
+      <!-- Mobile Compact Row -->
+      <div class="lg:hidden relative z-10 flex items-center gap-3 mt-3">
+        <img
+          :src="themeStore.activeGirl.adultImg"
+          :alt="themeStore.activeGirl.name"
+          class="w-14 h-18 object-contain object-top shrink-0 cursor-pointer"
+          @click="themeStore.nextGirl()"
+        >
+        <p
+          class="ed-quote text-xs leading-relaxed pl-2.5"
+          style="border-left: 2px solid var(--ed-accent); color: var(--ed-ink)"
+        >
+          “{{ themeStore.activeGirl.loginQuote }}”
         </p>
       </div>
+    </aside>
 
-      <!-- Error Alert -->
+    <!-- RIGHT: Clean Warm-Paper Login Workspace -->
+    <main class="relative z-10 flex-1 flex items-center justify-center p-6 sm:p-10">
       <div
-        v-if="errorMsg"
-        class="mb-6 p-3.5 bg-rose-50 border border-rose-200/80 rounded-xl text-xs font-medium text-rose-800 flex items-start gap-2.5 animate-shake"
+        class="w-full max-w-md rounded-3xl border p-8 sm:p-10 space-y-6 transition-all"
+        :style="{
+          backgroundColor: 'var(--ed-card)',
+          borderColor: 'var(--ed-border)',
+        }"
       >
-        <AlertCircle class="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-        <span>{{ errorMsg }}</span>
-      </div>
-
-      <!-- Form -->
-      <form
-        class="space-y-5"
-        @submit.prevent="handleLogin"
-      >
-        <div class="space-y-1.5">
-          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-            访问密码
-          </label>
-          <div class="relative">
-            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-              <Lock class="w-4 h-4" />
+        <div class="space-y-2">
+          <div class="flex items-center gap-2.5">
+            <div
+              class="w-9 h-9 rounded-xl flex items-center justify-center border"
+              :style="{
+                backgroundColor: 'var(--ed-accent-soft)',
+                borderColor: 'var(--ed-border)',
+                color: 'var(--ed-accent)',
+              }"
+            >
+              <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none">
+                <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.32" stroke-width="1.5" stroke-dasharray="3 2.5" />
+                <path d="M12 3.6c.75 4.2 4.2 7.65 8.4 8.4-4.2.75-7.65 4.2-8.4 8.4-.75-4.2-4.2-7.65-8.4-8.4 4.2-.75 7.65-4.2 8.4-8.4Z" fill="currentColor" />
+              </svg>
             </div>
-            <input
-              v-model="inputToken"
-              :type="showPassword ? 'text' : 'password'"
-              placeholder="输入控制台管理密码"
-              autocomplete="current-password"
-              autofocus
-              class="w-full pl-10 pr-10 py-3 bg-slate-50/90 dark:bg-slate-950/75 border border-slate-200 dark:border-cyan-500/30 rounded-xl text-sm outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-all font-mono"
-            >
-            <button
-              type="button"
-              class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-cyan-300 transition-colors cursor-pointer"
-              @click="showPassword = !showPassword"
-            >
-              <EyeOff v-if="showPassword" class="w-4 h-4" />
-              <Eye v-else class="w-4 h-4" />
-            </button>
+            <span class="text-[10.5px] font-mono tracking-[0.2em] uppercase" style="color: var(--ed-subtle)">
+              AI STUDIO · ZNAS GATEWAY
+            </span>
           </div>
+          <h1 class="ed-serif text-3xl font-bold tracking-tight" style="color: var(--ed-ink)">
+            控制台登录
+          </h1>
+          <p class="text-xs leading-relaxed" style="color: var(--ed-muted)">
+            输入网关管理密码以查看模型额度、号池调度、Cookie 保活与代理节点
+          </p>
         </div>
 
-        <Button
-          type="submit"
-          variant="primary"
-          size="lg"
-          class="w-full justify-center text-sm font-bold"
-          :loading="loading"
-          :disabled="!inputToken.trim()"
+        <!-- Error Alert -->
+        <div
+          v-if="errorMsg"
+          class="p-3.5 bg-rose-500/12 border border-rose-500/35 rounded-xl text-xs font-medium text-rose-600 dark:text-rose-300 flex items-start gap-2.5"
         >
-          <ShieldCheck class="w-4 h-4" />
-          <span>{{ themeStore.isDark ? '解锁指挥舱' : '安全登录' }}</span>
-        </Button>
-      </form>
-    </div>
+          <AlertCircle class="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{{ errorMsg }}</span>
+        </div>
+
+        <!-- Form -->
+        <form class="space-y-5" @submit.prevent="handleLogin">
+          <div class="space-y-1.5">
+            <label class="block text-xs font-bold tracking-wider uppercase" style="color: var(--ed-muted)">
+              访问密码
+            </label>
+            <div class="relative">
+              <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none" style="color: var(--ed-subtle)">
+                <Lock class="w-4 h-4" />
+              </div>
+              <input
+                v-model="inputToken"
+                :type="showPassword ? 'text' : 'password'"
+                placeholder="输入控制台管理密码"
+                autocomplete="current-password"
+                autofocus
+                class="w-full pl-10 pr-10 py-3 rounded-xl border text-sm outline-none transition-all font-mono"
+                :style="{
+                  backgroundColor: 'var(--ed-input-bg)',
+                  borderColor: 'var(--ed-border)',
+                  color: 'var(--ed-ink)',
+                }"
+              >
+              <button
+                type="button"
+                class="absolute inset-y-0 right-0 pr-3.5 flex items-center cursor-pointer transition-opacity hover:opacity-80"
+                style="color: var(--ed-subtle)"
+                @click="showPassword = !showPassword"
+              >
+                <EyeOff v-if="showPassword" class="w-4 h-4" />
+                <Eye v-else class="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            :disabled="loading || !inputToken.trim()"
+            class="w-full py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-opacity hover:opacity-90 disabled:opacity-45"
+            :style="{
+              backgroundColor: 'var(--ed-btn-bg)',
+              color: 'var(--ed-btn-ink)',
+            }"
+          >
+            <ShieldCheck class="w-4 h-4" />
+            <span>{{ loading ? '验证中...' : '进入号池控制台' }}</span>
+          </button>
+        </form>
+      </div>
+    </main>
   </div>
 </template>
