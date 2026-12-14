@@ -13,27 +13,36 @@ withDefaults(defineProps<Props>(), {
 </script>
 
 <template>
-  <div class="bg-white border border-gray-200/80 rounded-2xl p-5 shadow-xs transition-all hover:shadow-md hover:border-gray-300">
-    <div class="flex items-center justify-between text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
+  <div
+    class="rounded-2xl p-5 border transition-colors"
+    :style="{
+      backgroundColor: 'var(--ed-card-glass)',
+      borderColor: 'var(--ed-border)',
+    }"
+  >
+    <div
+      class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider mb-2"
+      style="color: var(--ed-muted)"
+    >
       <span>{{ label }}</span>
       <slot name="icon" />
     </div>
     <div class="flex items-baseline gap-2">
       <div
-        class="text-2xl font-bold tracking-tight truncate max-w-full"
+        class="ed-serif text-3xl font-bold tracking-tight truncate max-w-full tabular-nums"
         :class="{
-          'text-gray-900': color === 'default',
-          'text-emerald-600': color === 'green',
-          'text-amber-600': color === 'amber',
-          'text-rose-600': color === 'red',
-          'text-blue-600': color === 'blue',
+          'text-emerald-600 dark:text-emerald-400': color === 'green',
+          'text-amber-600 dark:text-amber-400': color === 'amber',
+          'text-rose-600 dark:text-rose-400': color === 'red',
         }"
+        :style="color === 'blue' ? { color: 'var(--ed-accent)' } : color === 'default' ? { color: 'var(--ed-ink)' } : {}"
       >
         {{ value }}
       </div>
       <span
         v-if="subValue"
-        class="text-xs text-gray-400 font-medium"
+        class="text-xs font-medium"
+        style="color: var(--ed-subtle)"
       >{{ subValue }}</span>
     </div>
   </div>

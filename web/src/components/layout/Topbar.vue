@@ -38,9 +38,9 @@ const quotaResetCountdown = computed(() => {
 })
 
 const watermarkLabel = computed(() => {
-  if (themeStore.watermarkMode === 'clear') return '水印：清晰'
-  if (themeStore.watermarkMode === 'soft') return '水印：淡雅'
-  return '水印：隐藏'
+  if (themeStore.watermarkMode === 'clear') return '水印：开'
+  if (themeStore.watermarkMode === 'soft') return '水印：极淡'
+  return '水印：关'
 })
 
 onMounted(() => {
@@ -71,17 +71,15 @@ onUnmounted(() => {
       >
         <Menu class="w-5 h-5" />
       </button>
-      <div class="min-w-0">
-        <h1 class="ed-serif text-lg sm:text-xl font-bold tracking-tight truncate" style="color: var(--ed-ink)">
-          {{ title }}
-        </h1>
-      </div>
+      <h1 class="ed-serif text-lg sm:text-xl font-bold tracking-tight truncate" style="color: var(--ed-ink)">
+        {{ title }}
+      </h1>
     </div>
 
-    <div class="flex items-center gap-2 sm:gap-2.5">
+    <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
       <!-- 16:00 Quota Reset Countdown -->
       <div
-        class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold tabular-nums"
+        class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold tabular-nums whitespace-nowrap shrink-0"
         :style="{
           backgroundColor: 'var(--ed-accent-soft)',
           color: 'var(--ed-accent)',
@@ -96,7 +94,7 @@ onUnmounted(() => {
       <!-- Auth State Badge -->
       <div
         v-if="!authStore.authEnabled"
-        class="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/12 border border-amber-500/30 text-[11px] font-medium text-amber-700 dark:text-amber-300"
+        class="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/12 border border-amber-500/30 text-[11px] font-medium text-amber-700 dark:text-amber-300 whitespace-nowrap shrink-0"
         title="服务端未设置 AISTUDIO_WEB_PASSWORD，当前处于免密公开访问模式"
       >
         <ShieldAlert class="w-3.5 h-3.5 shrink-0" />
@@ -104,23 +102,23 @@ onUnmounted(() => {
       </div>
       <div
         v-else
-        class="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/12 border border-emerald-500/30 text-[11px] font-medium text-emerald-700 dark:text-emerald-300"
+        class="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/12 border border-emerald-500/30 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 whitespace-nowrap shrink-0"
         title="服务端已启用 AISTUDIO_WEB_PASSWORD 控制台鉴权"
       >
         <ShieldCheck class="w-3.5 h-3.5 shrink-0" />
         <span>鉴权已启用</span>
       </div>
 
-      <!-- Top-Right Watermark 3-Step Toggle (Clear / Soft / Off) -->
+      <!-- Watermark Toggle -->
       <button
         type="button"
-        class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold cursor-pointer transition-opacity hover:opacity-85"
+        class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold cursor-pointer transition-opacity hover:opacity-85 whitespace-nowrap shrink-0"
         :style="{
           backgroundColor: 'var(--ed-chip)',
           borderColor: 'var(--ed-border)',
           color: 'var(--ed-muted)',
         }"
-        title="点击切换右上角 AI 娘淡雅水印（清晰 / 淡雅 / 隐藏）"
+        title="切换右上角淡雅水印（开 / 极淡 / 关）"
         @click="themeStore.cycleWatermark()"
       >
         <Eye v-if="themeStore.watermarkMode !== 'off'" class="w-3 h-3" style="color: var(--ed-accent)" />
@@ -128,10 +126,10 @@ onUnmounted(() => {
         <span>{{ watermarkLabel }}</span>
       </button>
 
-      <!-- Quick AI-Girl Theme Switcher Pill (Also handy on mobile) -->
+      <!-- Quick AI-Girl Theme Switcher Pill -->
       <button
         type="button"
-        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer transition-opacity hover:opacity-85"
+        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer transition-opacity hover:opacity-85 whitespace-nowrap shrink-0"
         :style="{
           backgroundColor: 'var(--ed-card)',
           borderColor: 'var(--ed-border)',
@@ -152,7 +150,7 @@ onUnmounted(() => {
       <button
         type="button"
         :disabled="refreshing"
-        class="p-2 rounded-full border transition-opacity hover:opacity-80 cursor-pointer disabled:opacity-50"
+        class="p-2 rounded-full border transition-opacity hover:opacity-80 cursor-pointer disabled:opacity-50 shrink-0"
         :style="{
           backgroundColor: 'var(--ed-chip)',
           borderColor: 'var(--ed-border)',
@@ -172,7 +170,7 @@ onUnmounted(() => {
       <button
         v-if="authStore.authEnabled"
         type="button"
-        class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-full transition-opacity hover:opacity-90 cursor-pointer"
+        class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-full transition-opacity hover:opacity-90 cursor-pointer whitespace-nowrap shrink-0"
         :style="{
           backgroundColor: 'var(--ed-btn-bg)',
           color: 'var(--ed-btn-ink)',

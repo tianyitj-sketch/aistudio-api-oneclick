@@ -202,12 +202,13 @@ onMounted(async () => {
 <template>
   <div class="space-y-5">
     <!-- 顶部主状态卡 -->
-    <div class="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs space-y-4">
-      <div class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-sky-400 via-indigo-500 to-emerald-400 dark:from-cyan-400 dark:via-indigo-500 dark:to-purple-500" />
-
+    <div class="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 dark:from-cyan-400 dark:to-purple-600 text-white flex items-center justify-center shadow-md">
+          <div
+            class="w-10 h-10 rounded-xl border flex items-center justify-center"
+            :style="{ backgroundColor: 'var(--ed-accent-soft)', borderColor: 'var(--ed-border)', color: 'var(--ed-accent)' }"
+          >
             <Compass class="w-5 h-5" />
           </div>
           <div>
@@ -238,7 +239,7 @@ onMounted(async () => {
             <span>{{ showConfigForm ? '收起连接配置' : '连接配置' }}</span>
           </Button>
           <Button variant="outline" size="sm" :loading="loading" @click="loadProxies(false)">
-            <RefreshCw class="w-3.5 h-3.5" />
+            <RefreshCw v-if="!loading" class="w-3.5 h-3.5" />
             <span>刷新节点</span>
           </Button>
         </div>

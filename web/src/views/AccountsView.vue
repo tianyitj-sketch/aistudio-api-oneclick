@@ -238,10 +238,13 @@ async function handleImportAllFromBrowser() {
     </div>
 
     <!-- Free-First Priority Scheduling Ribbon -->
-    <div class="bg-white dark:bg-[#0d1527]/90 border border-slate-200/80 dark:border-cyan-400/20 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-2.5">
+    <div class="bg-white border border-slate-200/80 rounded-2xl p-3.5 sm:p-4 space-y-2.5">
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div class="flex items-start sm:items-center gap-2.5 min-w-0">
-          <div class="w-8 h-8 rounded-xl shrink-0 flex items-center justify-center bg-gradient-to-br from-sky-500 to-indigo-600 dark:from-cyan-500 dark:to-indigo-600 text-white shadow-xs">
+          <div
+            class="w-8 h-8 rounded-xl shrink-0 flex items-center justify-center border"
+            :style="{ backgroundColor: 'var(--ed-accent-soft)', borderColor: 'var(--ed-border)', color: 'var(--ed-accent)' }"
+          >
             <Sparkles class="w-4 h-4" />
           </div>
           <div class="min-w-0">

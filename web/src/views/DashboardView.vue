@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { poolApi } from '@/api/pool.ts'
 import { useAccountsStore } from '@/stores/accounts.ts'
 import { useToastStore } from '@/stores/toast.ts'
+import { useThemeStore } from '@/stores/theme.ts'
 import { usePolling } from '@/composables/usePolling.ts'
 import { copyTextToClipboard } from '@/composables/useClipboard.ts'
 import type {
@@ -40,6 +41,7 @@ import {
 const router = useRouter()
 const accountsStore = useAccountsStore()
 const toast = useToastStore()
+const themeStore = useThemeStore()
 
 const overview = ref<PoolOverview | null>(null)
 const extStatus = ref<ExtensionSyncStatus | null>(null)
@@ -514,144 +516,160 @@ usePolling(loadData, 15000)
 
 <template>
   <div class="space-y-5">
-    <!-- 顶部简洁状态条 -->
-    <div class="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-2xs">
-      <div class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-500 via-sky-500 to-emerald-400 opacity-85" />
-      <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <div class="flex flex-wrap items-center gap-2.5">
-            <h2 class="text-xl sm:text-2xl font-black tracking-tight grad-title">
-              可用模型额度总览
-            </h2>
-            <span class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-              {{ availableModelsCount }} 个模型可用
-            </span>
-            <span
-              v-if="extStatus"
-              class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium cursor-pointer"
-              :class="extStatus.connected
-                ? 'border-brand-200 bg-brand-50 text-brand-700'
-                : 'border-amber-200 bg-amber-50 text-amber-700'"
-              @click="router.push('/cookies')"
-            >
-              <KeyRound class="w-3 h-3" />
-              {{ extStatus.connected ? '扩展已连接' : '扩展未连接' }}
-            </span>
-          </div>
-          <p class="mt-1 text-xs text-slate-500">
-            按当前号池全部启用账号汇总今日剩余请求次数；上方进度条展示剩余占比，下方显示剩余 / 总额度次数。
-          </p>
+    <!-- 顶部无框画册刊头（直接落在温润纸面画布上，右上角留出自然空间给淡雅水印） -->
+    <header
+      class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between pb-5 border-b"
+      :style="{ borderColor: 'var(--ed-border)' }"
+    >
+      <div class="space-y-1">
+        <div class="text-[10.5px] font-mono tracking-[0.2em] uppercase opacity-55" style="color: var(--ed-muted)">
+          POOL OVERVIEW · {{ themeStore.activeGirl.name }} · {{ themeStore.activeGirl.themeName }}
         </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs">
-            <Clock class="w-3.5 h-3.5 text-brand-600 shrink-0" />
-            <span class="text-slate-500">重置倒计时</span>
-            <span class="font-mono font-bold text-slate-900">{{ resetCountdown }}</span>
-            <button
-              type="button"
-              class="text-[11px] font-medium text-brand-600 hover:text-brand-700 cursor-pointer ml-1"
-              @click="openResetModal"
-            >
-              设置
-            </button>
-          </div>
-          <Button variant="outline" size="md" :loading="loading" @click="loadData">
-            <RefreshCw class="w-4 h-4" />
-            <span>刷新额度</span>
-          </Button>
-        </div>
-      </div>
-
-      <!-- 4 个精简指标条（带顶部渐变光带） -->
-      <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <button
-          type="button"
-          class="relative overflow-hidden text-left rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-slate-100/80 hover:-translate-y-0.5 hover:border-brand-300/70 px-3.5 py-3 transition-all cursor-pointer"
-          @click="router.push('/accounts')"
-        >
-          <div class="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-sky-400 via-blue-500 to-indigo-500 dark:from-cyan-400 dark:to-indigo-500" />
-          <div class="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-            <Users class="w-3.5 h-3.5 text-brand-600" />
-            <span>号池可用账号</span>
-          </div>
-          <div class="mt-1.5 text-2xl font-black font-mono grad-title">
-            {{ poolStats.available }} <span class="text-xs font-normal text-slate-400">/ {{ poolStats.total }}</span>
-          </div>
-        </button>
-
-        <div class="relative overflow-hidden rounded-xl border border-emerald-200/70 bg-emerald-50/50 px-3.5 py-3 transition-all">
-          <div class="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-emerald-400 to-cyan-400" />
-          <div class="flex items-center gap-1.5 text-[11px] font-medium text-emerald-700">
-            <Sparkles class="w-3.5 h-3.5" />
-            <span>可调度模型总余次</span>
-          </div>
-          <div class="mt-1.5 text-2xl font-black font-mono text-emerald-700">
-            {{ totalRemainingAll.toLocaleString() }}
-          </div>
-        </div>
-
-        <div class="relative overflow-hidden rounded-xl border border-amber-200/70 bg-amber-50/50 px-3.5 py-3 transition-all">
-          <div class="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-amber-400 to-orange-500" />
-          <div class="flex items-center gap-1.5 text-[11px] font-medium text-amber-700">
-            <Activity class="w-3.5 h-3.5" />
-            <span>429 冷却中账号</span>
-          </div>
-          <div class="mt-1.5 text-2xl font-black font-mono text-amber-700">
-            {{ poolStats.cooling }}
-          </div>
-        </div>
-
-        <button
-          type="button"
-          class="relative overflow-hidden text-left rounded-xl border border-rose-200/70 bg-rose-50/50 hover:bg-rose-50 hover:-translate-y-0.5 px-3.5 py-3 transition-all cursor-pointer"
-          @click="router.push('/cookies')"
-        >
-          <div class="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-rose-400 via-pink-500 to-purple-500" />
-          <div class="flex items-center gap-1.5 text-[11px] font-medium text-rose-700">
-            <KeyRound class="w-3.5 h-3.5" />
-            <span>会话失效账号</span>
-          </div>
-          <div class="mt-1.5 text-2xl font-black font-mono text-rose-700">
-            {{ poolStats.expired }}
-          </div>
-        </button>
-      </div>
-
-      <!-- 今日 API Key 用量分布（带电池能量条，点击直达系统配置详情） -->
-      <div
-        v-if="keyUsageItems.length"
-        class="mt-3.5 rounded-xl border border-brand-200/70 bg-brand-50/50 p-3.5 space-y-2.5 cursor-pointer transition-all hover:border-brand-300"
-        @click="router.push('/settings')"
-      >
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5 text-xs font-bold grad-title">
-            <BarChart3 class="w-3.5 h-3.5 text-brand-600 shrink-0" />
-            <span>今日 API Key 用量分布</span>
-            <span class="font-mono font-normal text-[11px] text-slate-500">
-              合计 {{ (keyUsage?.totals?.today?.requests ?? 0).toLocaleString() }} 次 · {{ fmtCompactTokens(keyUsage?.totals?.today?.total_tokens) }} tok
-            </span>
-          </div>
-          <span class="text-[11px] font-semibold text-brand-600">查看明细 →</span>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-          <div
-            v-for="row in keyUsageItems.slice(0, 6)"
-            :key="row.key_id"
-            class="rounded-xl border border-slate-200/70 bg-white/85 px-3 py-2 space-y-1.5"
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h2 class="ed-serif text-2xl sm:text-3xl font-bold tracking-tight" style="color: var(--ed-ink)">
+            可用模型额度总览
+          </h2>
+          <span
+            class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold"
+            :style="{ backgroundColor: 'var(--ed-accent-soft)', borderColor: 'var(--ed-border)', color: 'var(--ed-accent)' }"
           >
-            <div class="flex items-center justify-between gap-2 text-xs">
-              <span class="font-bold text-slate-800 truncate">{{ row.name }}</span>
-              <span class="font-mono font-bold text-[11px] text-brand-700 shrink-0">
-                {{ row.today.requests }}次 · {{ fmtCompactTokens(row.today.total_tokens) }}
-              </span>
-            </div>
-            <BatteryBar
-              size="sm"
-              :percent="keyTodayShare(row.today.requests)"
-              :muted="row.today.requests === 0"
-            />
+            {{ availableModelsCount }} 个模型可用
+          </span>
+          <span
+            v-if="extStatus"
+            class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium cursor-pointer"
+            :style="extStatus.connected
+              ? { backgroundColor: 'var(--ed-accent-soft)', borderColor: 'var(--ed-border)', color: 'var(--ed-accent)' }
+              : { backgroundColor: 'var(--ed-chip)', borderColor: 'var(--ed-border)', color: 'var(--ed-muted)' }"
+            @click="router.push('/cookies')"
+          >
+            <KeyRound class="w-3 h-3" />
+            {{ extStatus.connected ? '扩展已连接' : '扩展未连接' }}
+          </span>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <div
+          class="flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs backdrop-blur-xs"
+          :style="{ backgroundColor: 'var(--ed-card-glass)', borderColor: 'var(--ed-border)' }"
+        >
+          <Clock class="w-3.5 h-3.5 shrink-0" style="color: var(--ed-accent)" />
+          <span style="color: var(--ed-muted)">重置倒计时</span>
+          <span class="font-mono font-bold" style="color: var(--ed-ink)">{{ resetCountdown }}</span>
+          <button
+            type="button"
+            class="text-[11px] font-bold cursor-pointer ml-1 hover:opacity-80"
+            style="color: var(--ed-accent)"
+            @click="openResetModal"
+          >
+            设置
+          </button>
+        </div>
+        <Button variant="primary" size="md" :loading="loading" @click="loadData">
+          <RefreshCw class="w-4 h-4" />
+          <span>刷新额度</span>
+        </Button>
+      </div>
+    </header>
+
+    <!-- 4 个无框细竖线杂志大数字指标条 -->
+    <section
+      class="grid grid-cols-2 sm:grid-cols-4 gap-y-4 sm:divide-x py-1"
+      :style="{ borderColor: 'var(--ed-border)' }"
+    >
+      <button
+        type="button"
+        class="text-left sm:pr-5 transition-opacity hover:opacity-80 cursor-pointer"
+        :style="{ borderColor: 'var(--ed-border)' }"
+        @click="router.push('/accounts')"
+      >
+        <div class="flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase" style="color: var(--ed-muted)">
+          <Users class="w-3.5 h-3.5" style="color: var(--ed-accent)" />
+          <span>号池可用账号</span>
+        </div>
+        <div class="mt-1.5 ed-serif text-4xl font-bold tabular-nums leading-none" style="color: var(--ed-ink)">
+          {{ poolStats.available }}<span class="text-sm font-sans font-normal ml-1" style="color: var(--ed-subtle)">/ {{ poolStats.total }}</span>
+        </div>
+      </button>
+
+      <div class="sm:px-5" :style="{ borderColor: 'var(--ed-border)' }">
+        <div class="flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase" style="color: var(--ed-muted)">
+          <Sparkles class="w-3.5 h-3.5" style="color: var(--ed-accent)" />
+          <span>可调度模型总余次</span>
+        </div>
+        <div class="mt-1.5 ed-serif text-4xl font-bold tabular-nums leading-none" style="color: var(--ed-ink)">
+          {{ totalRemainingAll.toLocaleString() }}
+        </div>
+      </div>
+
+      <div class="sm:px-5" :style="{ borderColor: 'var(--ed-border)' }">
+        <div class="flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase" style="color: var(--ed-muted)">
+          <Activity class="w-3.5 h-3.5" :style="{ color: poolStats.cooling > 0 ? '#b45309' : 'var(--ed-subtle)' }" />
+          <span>429 冷却中账号</span>
+        </div>
+        <div
+          class="mt-1.5 ed-serif text-4xl font-bold tabular-nums leading-none"
+          :style="{ color: poolStats.cooling > 0 ? '#9a5b13' : 'var(--ed-ink)' }"
+        >
+          {{ poolStats.cooling }}
+        </div>
+      </div>
+
+      <button
+        type="button"
+        class="text-left sm:pl-5 transition-opacity hover:opacity-80 cursor-pointer"
+        :style="{ borderColor: 'var(--ed-border)' }"
+        @click="router.push('/cookies')"
+      >
+        <div class="flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase" style="color: var(--ed-muted)">
+          <KeyRound class="w-3.5 h-3.5" :style="{ color: poolStats.expired > 0 ? '#9e3643' : 'var(--ed-subtle)' }" />
+          <span>会话失效账号</span>
+        </div>
+        <div
+          class="mt-1.5 ed-serif text-4xl font-bold tabular-nums leading-none"
+          :style="{ color: poolStats.expired > 0 ? '#9e3643' : 'var(--ed-ink)' }"
+        >
+          {{ poolStats.expired }}
+        </div>
+      </button>
+    </section>
+
+    <!-- 今日 API Key 用量分布（独立磨砂暖纸卡） -->
+    <div
+      v-if="keyUsageItems.length"
+      class="rounded-2xl border p-4 space-y-2.5 cursor-pointer transition-all hover:opacity-95 backdrop-blur-xs"
+      :style="{ backgroundColor: 'var(--ed-card-glass)', borderColor: 'var(--ed-border)' }"
+      @click="router.push('/settings')"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 text-xs font-bold" style="color: var(--ed-ink)">
+          <BarChart3 class="w-3.5 h-3.5 shrink-0" style="color: var(--ed-accent)" />
+          <span>今日 API Key 用量分布</span>
+          <span class="font-mono font-normal text-[11px]" style="color: var(--ed-muted)">
+            合计 {{ (keyUsage?.totals?.today?.requests ?? 0).toLocaleString() }} 次 · {{ fmtCompactTokens(keyUsage?.totals?.today?.total_tokens) }} tok
+          </span>
+        </div>
+        <span class="text-[11px] font-bold" style="color: var(--ed-accent)">查看明细 →</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        <div
+          v-for="row in keyUsageItems.slice(0, 6)"
+          :key="row.key_id"
+          class="rounded-xl border px-3 py-2 space-y-1.5"
+          :style="{ backgroundColor: 'var(--ed-chip)', borderColor: 'var(--ed-border)' }"
+        >
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-bold truncate" style="color: var(--ed-ink)">{{ row.name }}</span>
+            <span class="font-mono font-bold text-[11px] shrink-0" style="color: var(--ed-accent)">
+              {{ row.today.requests }}次 · {{ fmtCompactTokens(row.today.total_tokens) }}
+            </span>
           </div>
+          <BatteryBar
+            size="sm"
+            :percent="keyTodayShare(row.today.requests)"
+            :muted="row.today.requests === 0"
+          />
         </div>
       </div>
     </div>

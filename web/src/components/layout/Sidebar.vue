@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { LayoutDashboard, Users, Sliders, Key, LogOut, KeyRound, Terminal, Compass, RotateCw } from 'lucide-vue-next'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { LayoutDashboard, Users, Sliders, Key, LogOut, KeyRound, Terminal, Compass, RotateCw, Eye, EyeOff } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth.ts'
 import { useRouter, useRoute } from 'vue-router'
 import { useSystemHealth } from '@/composables/useSystemHealth.ts'
@@ -7,11 +8,13 @@ import { useThemeStore } from '@/stores/theme.ts'
 
 defineProps<{
   open: boolean
+  refreshing?: boolean
 }>()
 
 const emit = defineEmits<{
   'update:open': [val: boolean]
   openTokenModal: []
+  refresh: []
 }>()
 
 const authStore = useAuthStore()
@@ -20,14 +23,36 @@ const router = useRouter()
 const route = useRoute()
 const { state: healthState } = useSystemHealth(15000)
 
-const navItems = [
+const coreNav = [
   { name: '模型额度总览', path: '/', icon: LayoutDashboard },
   { name: '账号与号池', path: '/accounts', icon: Users },
   { name: 'Cookie 续期', path: '/cookies', icon: KeyRound },
+]
+
+const systemNav = [
   { name: '代理节点', path: '/proxy', icon: Compass },
   { name: '日志与报错', path: '/diagnostics', icon: Terminal },
   { name: '系统配置', path: '/settings', icon: Sliders },
 ]
+
+// Live 16:00 Beijing Time Gemini Quota Reset Countdown
+const now = ref(new Date())
+let timer: ReturnType<typeof setInterval> | null = null
+
+const quotaResetCountdown = computed(() => {
+  const bjOffsetMs = 8 * 3600_000
+  const bjNow = new Date(now.value.getTime() + bjOffsetMs)
+  const bjTarget = new Date(bjNow.getTime())
+  bjTarget.setUTCHours(16, 0, 0, 0)
+  if (bjNow.getTime() >= bjTarget.getTime()) {
+    bjTarget.setUTCDate(bjTarget.getUTCDate() + 1)
+  }
+  const diffSec = Math.max(0, Math.floor((bjTarget.getTime() - bjNow.getTime()) / 1000))
+  const h = Math.floor(diffSec / 3600)
+  const m = Math.floor((diffSec % 3600) / 60)
+  const s = diffSec % 60
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+})
 
 function handleNav(path: string) {
   router.push(path)
@@ -38,6 +63,16 @@ function handleLogout() {
   authStore.logout()
   router.push('/login')
 }
+
+onMounted(() => {
+  timer = setInterval(() => {
+    now.value = new Date()
+  }, 1000)
+})
+
+onUnmounted(() => {
+  if (timer) clearInterval(timer)
+})
 </script>
 
 <template>
@@ -48,10 +83,10 @@ function handleLogout() {
     @click="emit('update:open', false)"
   />
 
-  <!-- Tokyo Editorial Sidebar -->
+  <!-- Tokyo Editorial Sidebar (236px) -->
   <aside
     :class="[
-      'fixed top-0 bottom-0 left-0 z-40 w-64 border-r backdrop-blur-xl flex flex-col transition-all duration-300 ease-in-out lg:translate-x-0 select-none',
+      'fixed top-0 bottom-0 left-0 z-40 w-[236px] border-r backdrop-blur-xl flex flex-col justify-between p-4 transition-all duration-300 ease-in-out lg:translate-x-0 select-none',
       open ? 'translate-x-0 shadow-2xl lg:shadow-none' : '-translate-x-full',
     ]"
     :style="{
@@ -60,172 +95,155 @@ function handleLogout() {
       color: 'var(--ed-ink)',
     }"
   >
-    <!-- Brand Masthead (Unified AI Studio Star SVG matching Sleepless Hub) -->
-    <div
-      class="h-16 px-5 flex items-center gap-3 border-b"
-      :style="{ borderColor: 'var(--ed-border)' }"
-    >
-      <div
-        class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border transition-colors"
-        :style="{
-          backgroundColor: 'var(--ed-accent-soft)',
-          borderColor: 'var(--ed-border)',
-          color: 'var(--ed-accent)',
-        }"
-      >
-        <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none">
-          <circle
-            cx="12"
-            cy="12"
-            r="9"
-            stroke="currentColor"
-            stroke-opacity="0.32"
-            stroke-width="1.5"
-            stroke-dasharray="3 2.5"
-          />
-          <path
-            d="M12 3.6c.75 4.2 4.2 7.65 8.4 8.4-4.2.75-7.65 4.2-8.4 8.4-.75-4.2-4.2-7.65-8.4-8.4 4.2-.75 7.65-4.2 8.4-8.4Z"
-            fill="currentColor"
-          />
-        </svg>
+    <div class="space-y-6 overflow-y-auto">
+      <!-- Brand Masthead -->
+      <div class="flex items-center gap-2.5 px-2 pt-0.5">
+        <div
+          class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border transition-colors"
+          :style="{
+            backgroundColor: 'var(--ed-accent-soft)',
+            borderColor: 'var(--ed-border)',
+            color: 'var(--ed-accent)',
+          }"
+        >
+          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.32" stroke-width="1.6" stroke-dasharray="3 2.5" />
+            <path d="M12 3.6c.75 4.2 4.2 7.65 8.4 8.4-4.2.75-7.65 4.2-8.4 8.4-.75-4.2-4.2-7.65-8.4-8.4 4.2-.75 7.65-4.2 8.4-8.4Z" fill="currentColor" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="ed-serif font-bold text-[15px] leading-tight tracking-wide truncate" style="color: var(--ed-ink)">
+            AI Studio
+          </div>
+          <div class="text-[9.5px] font-mono tracking-[0.18em] uppercase" style="color: var(--ed-subtle)">
+            ZNAS GATEWAY
+          </div>
+        </div>
       </div>
-      <div class="flex flex-col min-w-0">
-        <span class="ed-serif font-bold text-[15.5px] leading-tight tracking-wide truncate" style="color: var(--ed-ink)">
-          AI Studio
-        </span>
-        <span class="text-[10px] font-mono tracking-[0.18em] uppercase" style="color: var(--ed-subtle)">
-          ZNAS GATEWAY
-        </span>
+
+      <!-- Grouped Navigation -->
+      <div class="space-y-4">
+        <div>
+          <div class="px-2.5 mb-1.5 text-[10px] font-bold tracking-[0.2em] uppercase opacity-50" style="color: var(--ed-muted)">
+            CORE · 核心
+          </div>
+          <nav class="space-y-0.5">
+            <button
+              v-for="item in coreNav"
+              :key="item.path"
+              type="button"
+              class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-[13px] transition-all text-left cursor-pointer border"
+              :style="route.path === item.path
+                ? { backgroundColor: 'var(--ed-card)', borderColor: 'var(--ed-border)', color: 'var(--ed-accent)', fontWeight: 700 }
+                : { backgroundColor: 'transparent', borderColor: 'transparent', color: 'var(--ed-muted)', fontWeight: 600 }"
+              @click="handleNav(item.path)"
+            >
+              <span class="flex items-center gap-2.5 min-w-0">
+                <component :is="item.icon" class="w-4 h-4 shrink-0" :style="{ color: route.path === item.path ? 'var(--ed-accent)' : 'var(--ed-subtle)' }" />
+                <span class="truncate">{{ item.name }}</span>
+              </span>
+              <span v-if="route.path === item.path" class="w-1.5 h-1.5 rounded-full shrink-0" :style="{ backgroundColor: 'var(--ed-accent)' }" />
+            </button>
+          </nav>
+        </div>
+
+        <div>
+          <div class="px-2.5 mb-1.5 text-[10px] font-bold tracking-[0.2em] uppercase opacity-50" style="color: var(--ed-muted)">
+            SYSTEM · 运维
+          </div>
+          <nav class="space-y-0.5">
+            <button
+              v-for="item in systemNav"
+              :key="item.path"
+              type="button"
+              class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-[13px] transition-all text-left cursor-pointer border"
+              :style="route.path === item.path
+                ? { backgroundColor: 'var(--ed-card)', borderColor: 'var(--ed-border)', color: 'var(--ed-accent)', fontWeight: 700 }
+                : { backgroundColor: 'transparent', borderColor: 'transparent', color: 'var(--ed-muted)', fontWeight: 600 }"
+              @click="handleNav(item.path)"
+            >
+              <span class="flex items-center gap-2.5 min-w-0">
+                <component :is="item.icon" class="w-4 h-4 shrink-0" :style="{ color: route.path === item.path ? 'var(--ed-accent)' : 'var(--ed-subtle)' }" />
+                <span class="truncate">{{ item.name }}</span>
+              </span>
+              <span v-if="route.path === item.path" class="w-1.5 h-1.5 rounded-full shrink-0" :style="{ backgroundColor: 'var(--ed-accent)' }" />
+            </button>
+          </nav>
+        </div>
       </div>
     </div>
 
-    <!-- Nav Items -->
-    <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-      <button
-        v-for="item in navItems"
-        :key="item.path"
-        type="button"
-        class="group relative w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-[13.5px] transition-all text-left cursor-pointer border"
-        :style="route.path === item.path
-          ? {
-            backgroundColor: 'var(--ed-card)',
-            borderColor: 'var(--ed-border)',
-            color: 'var(--ed-accent)',
-            fontWeight: 700,
-          }
-          : {
-            backgroundColor: 'transparent',
-            borderColor: 'transparent',
-            color: 'var(--ed-muted)',
-            fontWeight: 500,
-          }"
-        @click="handleNav(item.path)"
-      >
-        <span class="flex items-center gap-3 min-w-0">
-          <component
-            :is="item.icon"
-            class="w-4 h-4 shrink-0 transition-transform duration-150 group-hover:scale-105"
-            :style="{ color: route.path === item.path ? 'var(--ed-accent)' : 'var(--ed-subtle)' }"
-          />
-          <span class="truncate">{{ item.name }}</span>
-        </span>
-        <span
-          v-if="route.path === item.path"
-          class="w-1.5 h-1.5 rounded-full shrink-0"
-          :style="{ backgroundColor: 'var(--ed-accent)' }"
-        />
-      </button>
-    </nav>
-
-    <!-- Footer: AI-Girl 「一娘一色」 Switcher + Password + Health -->
-    <div
-      class="p-3 border-t flex flex-col gap-2"
-      :style="{ borderColor: 'var(--ed-border)' }"
-    >
-      <!-- 8 AI-Girl One-Click Theme Switcher -->
-      <button
-        type="button"
-        class="w-full px-3 py-2.5 rounded-xl border text-left transition-opacity hover:opacity-90 cursor-pointer flex items-center justify-between gap-2"
-        :style="{
-          backgroundColor: 'var(--ed-card)',
-          borderColor: 'var(--ed-border)',
-        }"
-        title="点击切换下一位 AI 娘与整站「一娘一色」主题（共 8 套）"
-        @click="themeStore.nextGirl()"
-      >
-        <div class="flex items-center gap-2 min-w-0">
-          <span
-            class="w-2.5 h-2.5 rounded-full shrink-0"
-            :style="{ backgroundColor: themeStore.activeGirl.dotColor }"
-          />
-          <div class="min-w-0 leading-tight">
-            <div class="ed-serif text-xs font-bold truncate" style="color: var(--ed-ink)">
-              {{ themeStore.activeGirl.name }}
-            </div>
-            <div class="text-[10px] truncate" style="color: var(--ed-muted)">
-              {{ themeStore.activeGirl.themeName }} · {{ themeStore.activeGirl.no }}/08
-            </div>
-          </div>
-        </div>
-        <RotateCw class="w-3.5 h-3.5 shrink-0 opacity-65" style="color: var(--ed-accent)" />
-      </button>
-
-      <button
-        v-if="authStore.authEnabled"
-        type="button"
-        class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-opacity hover:opacity-85 cursor-pointer"
-        :style="{ color: 'var(--ed-muted)' }"
-        @click="emit('openTokenModal')"
-      >
-        <div class="flex items-center gap-2">
-          <Key class="w-3.5 h-3.5" style="color: var(--ed-subtle)" />
-          <span>控制台密码设置</span>
-        </div>
-        <span class="text-[10px] font-mono" style="color: var(--ed-subtle)">配置</span>
-      </button>
-
+    <!-- Bottom Compact Status + AI-Girl Theme Switcher + Watermark Toggle -->
+    <div class="space-y-2 pt-3 border-t" :style="{ borderColor: 'var(--ed-border)' }">
+      <!-- Online Status & 16:00 Countdown -->
       <div
-        class="flex items-center justify-between px-3 py-2.5 rounded-xl text-xs border"
-        :style="{
-          backgroundColor: 'var(--ed-chip)',
-          borderColor: 'var(--ed-border)',
-        }"
+        class="rounded-xl px-3 py-2.5 space-y-1.5 text-[11px] border"
+        :style="{ backgroundColor: 'var(--ed-chip)', borderColor: 'var(--ed-border)' }"
       >
-        <div class="flex items-center gap-2">
-          <span class="relative flex h-2.5 w-2.5">
+        <div class="flex items-center justify-between">
+          <span class="inline-flex items-center gap-1.5 font-bold" :style="{ color: healthState === 'offline' ? '#9e3643' : 'var(--ed-accent)' }">
             <span
-              v-if="healthState === 'online' || healthState === 'checking'"
-              class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-60"
-              :class="healthState === 'online' ? 'bg-emerald-400' : 'bg-amber-400'"
+              class="w-1.5 h-1.5 rounded-full"
+              :style="{ backgroundColor: healthState === 'offline' ? '#9e3643' : 'var(--ed-accent)' }"
             />
-            <span
-              class="relative inline-flex rounded-full h-2.5 w-2.5"
-              :class="{
-                'bg-emerald-500': healthState === 'online',
-                'bg-rose-500': healthState === 'offline',
-                'bg-amber-400': healthState === 'checking',
-              }"
-            />
+            <span>{{ healthState === 'online' ? '系统在线' : healthState === 'offline' ? '服务离线' : '探测中' }}</span>
           </span>
-          <div class="leading-tight">
-            <div class="font-bold text-[11px]" style="color: var(--ed-ink)">
-              {{ healthState === 'online' ? '系统在线' : healthState === 'offline' ? '服务离线' : '探测中' }}
-            </div>
-            <div class="text-[9.5px] font-mono" style="color: var(--ed-subtle)">
-              {{ themeStore.isDark ? 'NIGHT EDITORIAL' : 'DAY EDITORIAL' }}
-            </div>
+          <div class="flex items-center gap-1">
+            <button
+              v-if="authStore.authEnabled"
+              type="button"
+              class="p-0.5 rounded hover:opacity-80 cursor-pointer"
+              style="color: var(--ed-subtle)"
+              title="控制台密码设置"
+              @click="emit('openTokenModal')"
+            >
+              <Key class="w-3.5 h-3.5" />
+            </button>
+            <button
+              v-if="authStore.authEnabled"
+              type="button"
+              class="p-0.5 rounded hover:opacity-80 cursor-pointer"
+              style="color: var(--ed-subtle)"
+              title="退出登录"
+              @click="handleLogout"
+            >
+              <LogOut class="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
+        <div class="flex items-center justify-between font-mono text-[10.5px]" style="color: var(--ed-muted)">
+          <span>16:00 重置</span>
+          <span class="font-bold tabular-nums" style="color: var(--ed-ink)">{{ quotaResetCountdown }}</span>
+        </div>
+      </div>
+
+      <!-- AI-Girl Switcher + Watermark Toggle Row -->
+      <div class="flex items-center gap-1.5">
+        <button
+          type="button"
+          class="flex-1 min-w-0 px-2.5 py-2 rounded-xl border text-left transition-opacity hover:opacity-90 cursor-pointer flex items-center justify-between gap-1.5"
+          :style="{ backgroundColor: 'var(--ed-card)', borderColor: 'var(--ed-border)' }"
+          title="点击切换下一位 AI 娘与整站「一娘一色」主题（共 8 套）"
+          @click="themeStore.nextGirl()"
+        >
+          <span class="inline-flex items-center gap-1.5 min-w-0">
+            <span class="w-2 h-2 rounded-full shrink-0" :style="{ backgroundColor: themeStore.activeGirl.dotColor }" />
+            <span class="text-[11px] font-bold truncate" style="color: var(--ed-ink)">
+              {{ themeStore.activeGirl.themeName }}
+            </span>
+          </span>
+          <RotateCw class="w-3 h-3 shrink-0 opacity-55" style="color: var(--ed-accent)" />
+        </button>
 
         <button
-          v-if="authStore.authEnabled"
           type="button"
-          class="hover:text-rose-500 transition-colors p-1 rounded-lg cursor-pointer"
-          style="color: var(--ed-subtle)"
-          title="退出登录"
-          @click="handleLogout"
+          class="p-2 rounded-xl border cursor-pointer transition-opacity hover:opacity-85 shrink-0"
+          :style="{ backgroundColor: 'var(--ed-card)', borderColor: 'var(--ed-border)', color: themeStore.watermarkMode === 'off' ? 'var(--ed-subtle)' : 'var(--ed-accent)' }"
+          :title="themeStore.watermarkMode === 'off' ? '显示右上角淡雅水印' : '调整/隐藏右上角淡雅水印'"
+          @click="themeStore.cycleWatermark()"
         >
-          <LogOut class="w-4 h-4" />
+          <Eye v-if="themeStore.watermarkMode !== 'off'" class="w-3.5 h-3.5" />
+          <EyeOff v-else class="w-3.5 h-3.5" />
         </button>
       </div>
     </div>

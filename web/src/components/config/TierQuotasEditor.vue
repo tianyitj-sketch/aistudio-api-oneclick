@@ -399,7 +399,7 @@ function handleDeleteOverride(modelId: string) {
               <th class="py-2.5 px-3">
                 已配置模型规则（按优先级顺序）
               </th>
-              <th class="py-2.5 px-3 text-right">
+              <th class="py-2.5 px-3 text-right whitespace-nowrap">
                 兜底默认
               </th>
             </tr>

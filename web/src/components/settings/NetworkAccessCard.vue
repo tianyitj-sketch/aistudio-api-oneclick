@@ -278,7 +278,7 @@ onMounted(() => {
             <span>复制</span>
           </button>
         </div>
-        <pre class="font-mono text-[11px] overflow-x-auto text-emerald-300"><code>{{ netInfo.firewall_cmd_ps }}</code></pre>
+        <pre class="font-mono text-[11px] overflow-x-auto text-[#e6cfa8]"><code>{{ netInfo.firewall_cmd_ps }}</code></pre>
       </div>
     </div>
 
@@ -363,7 +363,7 @@ onMounted(() => {
                 <span>复制</span>
               </button>
             </div>
-            <pre class="font-mono text-[11px] overflow-x-auto text-emerald-300"><code>{{ cloudflaredSnippet }}</code></pre>
+            <pre class="font-mono text-[11px] overflow-x-auto text-[#e6cfa8]"><code>{{ cloudflaredSnippet }}</code></pre>
           </div>
         </div>
       </div>

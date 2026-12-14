@@ -141,7 +141,7 @@ function levelColor(level: string) {
   if (level === 'ERROR' || level === 'CRITICAL') return 'text-rose-400'
   if (level === 'WARNING') return 'text-amber-300'
   if (level === 'DEBUG') return 'text-cyan-300'
-  return 'text-emerald-400'
+  return 'text-[#e6cfa8]'
 }
 
 function errorStatusClass(status: number) {
