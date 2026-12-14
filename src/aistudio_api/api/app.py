@@ -580,7 +580,7 @@ async def logging_and_dump_middleware(request, call_next):
     start_time = time.perf_counter()
     path = request.url.path
 
-    is_static = path.startswith(("/static", "/assets")) or path in ("/favicon.ico",)
+    is_static = path.startswith(("/static", "/assets", "/aigirls")) or path in ("/favicon.ico",)
     console_dump = is_dump_requests_enabled() and not is_static
     file_dump = is_dump_to_file_enabled() and not is_static
     dump_enabled = console_dump or file_dump
@@ -766,6 +766,9 @@ if static_dir.is_dir():
     assets_dir = static_dir / "assets"
     if assets_dir.is_dir():
         app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+    aigirls_dir = static_dir / "aigirls"
+    if aigirls_dir.is_dir():
+        app.mount("/aigirls", StaticFiles(directory=str(aigirls_dir)), name="aigirls")
 
 
 @app.get("/auth/check")
@@ -794,6 +797,7 @@ async def spa_navigation_middleware(request: Request, call_next):
             "/auth",
             "/assets",
             "/static",
+            "/aigirls",
             "/health",
             "/stats",
             "/rotation",
