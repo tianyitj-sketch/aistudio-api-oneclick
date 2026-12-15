@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+import time
 
 from fastapi import HTTPException, Request
 
@@ -13,6 +14,10 @@ from aistudio_api.infrastructure.utils.logger import get_logger
 from .state import runtime_state
 
 logger = get_logger("auth")
+
+# Throttle repetitive 401 web-auth warnings per (client_ip, path) to prevent log flooding
+_WEB_AUTH_WARN_WINDOW_S = 60.0
+_web_auth_warn_state: dict[tuple[str, str], list[float | int]] = {}
 
 
 def _extract_request_token(request: Request) -> str | None:
@@ -58,7 +63,26 @@ def require_web_auth(request: Request) -> None:
     ):
         return
     client_ip = request.client.host if request.client else "unknown"
-    logger.warning("管理控制台鉴权失败: 客户端=%s", client_ip)
+    req_path = request.url.path
+    now = time.monotonic()
+    key = (client_ip, req_path)
+    state = _web_auth_warn_state.get(key)
+    if state is None or (now - float(state[0])) >= _WEB_AUTH_WARN_WINDOW_S:
+        suppressed = int(state[1]) if state else 0
+        if len(_web_auth_warn_state) > 256:
+            _web_auth_warn_state.clear()
+        _web_auth_warn_state[key] = [now, 0]
+        if suppressed > 0:
+            logger.warning(
+                "管理控制台鉴权失败: 客户端=%s, 路径=%s (过去60秒已折叠 %d 次重复告警)",
+                client_ip,
+                req_path,
+                suppressed,
+            )
+        else:
+            logger.warning("管理控制台鉴权失败: 客户端=%s, 路径=%s", client_ip, req_path)
+    else:
+        state[1] = int(state[1]) + 1
     raise HTTPException(
         status_code=401,
         detail="管理控制台鉴权失败，请输入正确的管理密码",

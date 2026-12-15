@@ -457,45 +457,51 @@ async def http_exception_handler(_request: Request, exc: HTTPException) -> JSONR
         if looked_up is not None:
             resolved_email = looked_up.email
             resolved_auth_user = resolved_auth_user or looked_up.auth_user
-    record = record_error(
-        path=_request.url.path,
-        method=_request.method,
-        status=code,
-        message=msg,
-        code=status_str,
-        model=_request_model_from_path(_request.url.path)
-        or (attempt_acc.get("model") if generation_path else None),
-        account_id=resolved_id,
-        auth_user=resolved_auth_user,
-        account_email=resolved_email,
-        detail=exc.detail,
-        exc=exc,
-        source="http",
-    )
-    if code >= 500:
-        logger.error(
-            "HTTP %d 异常: path=%s, message=%s, error_id=%s",
-            code,
-            _request.url.path,
-            msg,
-            record["id"],
+    # 管理后台 /api/* 的 401 鉴权失败已在 dependencies.py 按 60 秒节流打印（含客户端 IP 与路径），
+    # 不再重复写入「报错记录」与二次刷屏告警，避免未同步密码的扩展心跳或公网扫描淹没真实 API 报错。
+    is_console_auth_401 = code == 401 and _request.url.path.startswith("/api/")
+    error_id: str | None = None
+    if not is_console_auth_401:
+        record = record_error(
+            path=_request.url.path,
+            method=_request.method,
+            status=code,
+            message=msg,
+            code=status_str,
+            model=_request_model_from_path(_request.url.path)
+            or (attempt_acc.get("model") if generation_path else None),
+            account_id=resolved_id,
+            auth_user=resolved_auth_user,
+            account_email=resolved_email,
+            detail=exc.detail,
+            exc=exc,
+            source="http",
         )
-    elif code in (401, 403, 429):
-        logger.warning(
-            "HTTP %d: path=%s, message=%s, error_id=%s",
-            code,
-            _request.url.path,
-            msg,
-            record["id"],
-        )
-    else:
-        logger.info(
-            "HTTP %d: path=%s, message=%s, error_id=%s",
-            code,
-            _request.url.path,
-            msg,
-            record["id"],
-        )
+        error_id = record["id"]
+        if code >= 500:
+            logger.error(
+                "HTTP %d 异常: path=%s, message=%s, error_id=%s",
+                code,
+                _request.url.path,
+                msg,
+                record["id"],
+            )
+        elif code in (401, 403, 429):
+            logger.warning(
+                "HTTP %d: path=%s, message=%s, error_id=%s",
+                code,
+                _request.url.path,
+                msg,
+                record["id"],
+            )
+        else:
+            logger.info(
+                "HTTP %d: path=%s, message=%s, error_id=%s",
+                code,
+                _request.url.path,
+                msg,
+                record["id"],
+            )
     if _is_openai_path(_request.url.path):
         from aistudio_api.application.openai_compat import OPENAI_STATUS_TO_ERROR_TYPE
 
@@ -507,7 +513,7 @@ async def http_exception_handler(_request: Request, exc: HTTPException) -> JSONR
                     "type": OPENAI_STATUS_TO_ERROR_TYPE.get(code, "api_error"),
                     "param": None,
                     "code": code,
-                    "error_id": record["id"],
+                    "error_id": error_id,
                 }
             },
             headers=getattr(exc, "headers", None),
@@ -519,7 +525,7 @@ async def http_exception_handler(_request: Request, exc: HTTPException) -> JSONR
                 "code": code,
                 "message": msg,
                 "status": status_str,
-                "error_id": record["id"],
+                "error_id": error_id,
             }
         },
         headers=getattr(exc, "headers", None),
