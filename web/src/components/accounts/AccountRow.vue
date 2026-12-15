@@ -183,24 +183,25 @@ async function handleDetectTier() {
         : account.session_expired
           ? 'border-rose-300 dark:border-rose-400/45 bg-rose-50/40 dark:bg-[#1a0f1a]/90'
           : active
-            ? 'border-indigo-300/80 dark:border-cyan-400/45 bg-gradient-to-r from-sky-50/90 via-white/95 to-white/95 dark:from-cyan-950/60 dark:via-[#0d1629]/95 dark:to-[#0b1222]/95 shadow-sm dark:shadow-md dark:shadow-cyan-950/50'
+            ? 'border-brand-300 bg-white shadow-sm'
             : isCoolingNow
               ? 'border-amber-300/80 dark:border-amber-400/40 bg-amber-50/35 dark:bg-[#151828]/92'
-              : 'border-slate-200/80 dark:border-slate-800/90 bg-white/90 dark:bg-[#0c1324]/88 hover:border-indigo-200 dark:hover:border-cyan-400/30',
+              : 'border-slate-200/80 dark:border-slate-800/90 bg-white/90 hover:border-brand-200',
     ]"
   >
-    <!-- 激活账号左侧渐变指示条 -->
+    <!-- 激活账号左侧主题色指示条 -->
     <div
       v-if="active && isEnabled && !account.session_expired"
-      class="pointer-events-none absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full bg-gradient-to-b from-sky-500 to-indigo-600 dark:from-cyan-400 dark:to-indigo-500"
+      class="pointer-events-none absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full"
+      style="background-color: var(--ed-accent)"
     />
 
     <!-- Sub-Account Header Bar -->
     <div
-      class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+      class="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5"
       :class="active && isEnabled && !account.session_expired ? 'pl-2' : ''"
     >
-      <div class="flex items-center gap-2.5 min-w-0">
+      <div class="flex items-center gap-2.5 min-w-0 flex-1 flex-wrap sm:flex-nowrap">
         <!-- Enable/Disable Switch -->
         <button
           type="button"
@@ -290,30 +291,30 @@ async function handleDetectTier() {
         </div>
 
         <!-- Account Name & Memo -->
-        <div class="truncate">
-          <div class="flex items-center gap-1.5">
-            <span class="font-bold text-slate-900 dark:text-white text-xs truncate">
+        <div class="min-w-[180px] flex-1">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="font-bold text-slate-900 dark:text-white text-xs break-all leading-snug">
               {{ account.email || account.name || 'Google Account' }}
             </span>
             <button
               type="button"
-              class="text-slate-400 hover:text-slate-700 dark:hover:text-cyan-300 transition-colors cursor-pointer"
+              class="text-slate-400 hover:text-slate-700 dark:hover:text-amber-200 transition-colors cursor-pointer shrink-0"
               title="重命名账号"
               @click="emit('editName')"
             >
               <Edit2 class="w-3 h-3" />
             </button>
           </div>
-          <div class="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate flex items-center gap-1.5">
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 font-mono flex items-center gap-1.5 flex-wrap mt-0.5">
             <span
               v-if="account.email && account.name && account.name !== account.email"
-              class="text-slate-500 dark:text-slate-400"
+              class="text-slate-500 dark:text-slate-400 break-all"
             >{{ account.name }} ·</span>
             <span
               v-else-if="!account.email"
               class="text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 px-1 rounded text-[10px] border border-amber-200 dark:border-amber-400/30"
             >未记录邮箱</span>
-            <span>ID: {{ account.id }}</span>
+            <span class="break-all">ID: {{ account.id }}</span>
           </div>
         </div>
       </div>

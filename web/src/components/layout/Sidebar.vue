@@ -86,7 +86,7 @@ onUnmounted(() => {
   <!-- Tokyo Editorial Sidebar (236px) -->
   <aside
     :class="[
-      'fixed top-0 bottom-0 left-0 z-40 w-[236px] border-r backdrop-blur-xl flex flex-col justify-between p-4 transition-all duration-300 ease-in-out lg:translate-x-0 select-none',
+      'fixed top-0 bottom-0 left-0 z-40 w-[236px] border-r backdrop-blur-xl flex flex-col justify-between p-4 transition-all duration-300 ease-in-out lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:translate-x-0 select-none',
       open ? 'translate-x-0 shadow-2xl lg:shadow-none' : '-translate-x-full',
     ]"
     :style="{
@@ -173,7 +173,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- Bottom Compact Status + AI-Girl Theme Switcher + Watermark Toggle -->
+    <!-- Bottom Compact Status + AI-Girl Switcher -->
     <div class="space-y-2 pt-3 border-t" :style="{ borderColor: 'var(--ed-border)' }">
       <!-- Online Status & 16:00 Countdown -->
       <div

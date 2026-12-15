@@ -50,9 +50,9 @@ const emit = defineEmits<{
         </div>
 
         <!-- Group Info -->
-        <div class="truncate">
+        <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="font-bold text-slate-900 dark:text-white text-xs tracking-tight">
+            <span class="font-bold text-slate-900 dark:text-white text-xs tracking-tight break-all">
               {{ group.name }}
             </span>
             <span

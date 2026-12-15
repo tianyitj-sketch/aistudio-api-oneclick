@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { Menu, RefreshCw } from 'lucide-vue-next'
 import Sidebar from './Sidebar.vue'
+import RightEditorialRail from './RightEditorialRail.vue'
 import TokenSettingsModal from '@/components/modals/TokenSettingsModal.vue'
 import ToastContainer from '@/components/ui/ToastContainer.vue'
 import { useAccountsStore } from '@/stores/accounts.ts'
@@ -24,12 +25,6 @@ const refreshing = ref(false)
 const currentTitle = computed(() => {
   const t = route.meta.title
   return typeof t === 'string' ? t.replace(' - AI Studio Proxy', '') : 'AI Studio Proxy'
-})
-
-const watermarkOpacity = computed(() => {
-  if (themeStore.watermarkMode === 'off') return 0
-  if (themeStore.watermarkMode === 'soft') return themeStore.isDark ? 0.14 : 0.12
-  return themeStore.isDark ? 0.26 : 0.22
 })
 
 async function handleRefresh() {
@@ -68,67 +63,62 @@ onMounted(() => {
 
     <ToastContainer />
 
-    <!-- Sidebar (236px) -->
-    <Sidebar
-      :open="sidebarOpen"
-      :refreshing="refreshing"
-      @update:open="sidebarOpen = $event"
-      @open-token-modal="tokenModalOpen = true"
-      @refresh="handleRefresh"
-    />
+    <!-- Plan C: Full-Width 3-Column Compact Hybrid (Left 236px Sidebar + Center Fluid Workspace + Right 300px Faded Editorial Rail) -->
+    <div class="relative z-10 w-full min-h-screen flex">
+      <!-- Left Sidebar (236px) -->
+      <Sidebar
+        :open="sidebarOpen"
+        :refreshing="refreshing"
+        @update:open="sidebarOpen = $event"
+        @open-token-modal="tokenModalOpen = true"
+        @refresh="handleRefresh"
+      />
 
-    <!-- Right Workspace: Mobile-only compact header, ZERO desktop topbar so watermark breathes cleanly -->
-    <div class="relative z-10 flex-1 lg:pl-[236px] flex flex-col min-w-0">
-      <!-- Mobile-only header -->
-      <header
-        class="lg:hidden h-14 px-4 border-b backdrop-blur-xl flex items-center justify-between sticky top-0 z-30"
-        :style="{ backgroundColor: 'var(--ed-glass)', borderColor: 'var(--ed-border)' }"
-      >
-        <div class="flex items-center gap-2.5 min-w-0">
+      <!-- Center Main Workspace -->
+      <div class="relative z-10 flex-1 flex flex-col min-w-0">
+        <!-- Mobile-only header -->
+        <header
+          class="lg:hidden h-14 px-4 border-b backdrop-blur-xl flex items-center justify-between sticky top-0 z-30"
+          :style="{ backgroundColor: 'var(--ed-glass)', borderColor: 'var(--ed-border)' }"
+        >
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              class="p-1.5 rounded-lg cursor-pointer"
+              style="color: var(--ed-ink)"
+              @click="sidebarOpen = true"
+            >
+              <Menu class="w-5 h-5" />
+            </button>
+            <span class="ed-serif font-bold text-base truncate" style="color: var(--ed-ink)">
+              {{ currentTitle }}
+            </span>
+          </div>
           <button
             type="button"
-            class="p-1.5 rounded-lg cursor-pointer"
-            style="color: var(--ed-ink)"
-            @click="sidebarOpen = true"
+            class="p-1.5 rounded-full border cursor-pointer"
+            :style="{ backgroundColor: 'var(--ed-chip)', borderColor: 'var(--ed-border)', color: 'var(--ed-ink)' }"
+            @click="handleRefresh"
           >
-            <Menu class="w-5 h-5" />
+            <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': refreshing }" />
           </button>
-          <span class="ed-serif font-bold text-base truncate" style="color: var(--ed-ink)">
-            {{ currentTitle }}
-          </span>
-        </div>
-        <button
-          type="button"
-          class="p-1.5 rounded-full border cursor-pointer"
-          :style="{ backgroundColor: 'var(--ed-chip)', borderColor: 'var(--ed-border)', color: 'var(--ed-ink)' }"
-          @click="handleRefresh"
-        >
-          <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': refreshing }" />
-        </button>
-      </header>
+        </header>
 
-      <div class="relative flex-1 overflow-x-clip">
-        <main class="relative p-5 sm:p-7 lg:p-9 max-w-[1020px] w-full mx-auto">
-          <!-- Integrated Editorial Watermark: anchored directly to the UI container so left skirt/shoulder weaves behind the frosted card edge while head/face sit 100% clear to the right of the header button -->
+        <div class="relative flex-1 overflow-x-clip">
+          <!-- Subtle Editorial Ambient Glows -->
           <div
-            v-if="themeStore.watermarkMode !== 'off'"
-            class="pointer-events-none absolute top-1 right-0 lg:-right-20 xl:-right-32 w-[340px] h-[460px] z-0 hidden md:flex items-start justify-end overflow-visible select-none"
-          >
-            <img
-              :key="themeStore.activeGirl.id"
-              :src="themeStore.activeGirl.adultImg"
-              alt=""
-              class="h-[460px] w-auto max-w-none object-contain object-top watermark-corner-mask transition-opacity duration-500"
-              :class="themeStore.isDark ? '' : 'mix-blend-multiply'"
-              :style="{ opacity: watermarkOpacity }"
-            >
-          </div>
+            class="pointer-events-none fixed top-[-120px] right-[240px] w-[520px] h-[520px] rounded-full blur-[120px] z-0 transition-colors duration-700"
+            :style="{ backgroundColor: 'var(--ed-accent)', opacity: themeStore.isDark ? 0.08 : 0.06 }"
+          />
 
-          <div class="relative z-10">
+          <main class="relative z-10 w-full p-5 sm:p-6 lg:p-8">
             <slot />
-          </div>
-        </main>
+          </main>
+        </div>
       </div>
+
+      <!-- Right Permanent 300px Faded Editorial & Live Telemetry Rail (xl+ wide screens) -->
+      <RightEditorialRail />
     </div>
 
     <!-- Global Token Settings Modal -->
